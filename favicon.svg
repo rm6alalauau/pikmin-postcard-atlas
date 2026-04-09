@@ -1,0 +1,33 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- 背景漸層 -->
+  <rect width="512" height="512" rx="110" fill="url(#paint0_linear)"/>
+  
+  <!-- 主體圖案組 (整體放大並下移) -->
+  <g transform="translate(256, 285) scale(1.25)">
+    <!-- 櫃子本體 (居中對齊基準) -->
+    <path d="M-100 -60 C-120 -60 -130 -50 -130 -30 V70 C-130 90 -120 100 -100 100 H100 C120 100 130 90 130 70 V-30 C130 -50 120 -60 100 -60 H-100Z" 
+          stroke="white" stroke-width="18" stroke-linejoin="round"/>
+    
+    <!-- 中間分割線 -->
+    <path d="M0 -60 V100" stroke="white" stroke-width="18" stroke-linecap="round"/>
+    
+    <!-- 左把手 -->
+    <path d="M-75 15 H-35" stroke="white" stroke-width="18" stroke-linecap="round" opacity="0.8"/>
+    
+    <!-- 右把手 -->
+    <path d="M35 15 H75" stroke="white" stroke-width="18" stroke-linecap="round" opacity="0.8"/>
+    
+    <!-- 葉子圖案 (位置微調) -->
+    <g transform="translate(0, -65)">
+      <path d="M-5 0 C-35 -30 -30 -65 0 -80 C30 -65 35 -30 5 0 Z" fill="#A8D5BA" transform="rotate(-20)"/>
+      <path d="M5 0 C35 -30 30 -65 0 -80 C-30 -65 -35 -30 -5 0 Z" fill="#81B691" transform="rotate(20)"/>
+    </g>
+  </g>
+
+  <defs>
+    <linearGradient id="paint0_linear" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5E8D6B"/>
+      <stop offset="1" stop-color="#5A88B3"/>
+    </linearGradient>
+  </defs>
+</svg>
