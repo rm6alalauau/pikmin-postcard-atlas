@@ -2,11 +2,6 @@ import type { Metadata } from "next";
 import { Outfit, Noto_Sans_TC } from "next/font/google";
 import "./globals.css";
 import ThemeProvider from "@/components/providers/ThemeProvider";
-import AuthProvider from "@/components/providers/AuthProvider";
-import LocaleProvider from "@/components/providers/LocaleProvider";
-import RegionProvider from "@/components/providers/RegionProvider";
-import AppShell from "@/components/layout/AppShell";
-import TurnstileProvider from "@/components/providers/TurnstileProvider";
 import Script from "next/script";
 
 const outfit = Outfit({
@@ -54,15 +49,7 @@ export default function RootLayout({
     >
       <body>
         <ThemeProvider>
-          <LocaleProvider>
-            <RegionProvider>
-              <AuthProvider>
-                <TurnstileProvider>
-                  <AppShell>{children}</AppShell>
-                </TurnstileProvider>
-              </AuthProvider>
-            </RegionProvider>
-          </LocaleProvider>
+          {children}
         </ThemeProvider>
         
         {/* Google Analytics 4 */}

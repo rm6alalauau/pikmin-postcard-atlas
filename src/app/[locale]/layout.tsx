@@ -34,13 +34,31 @@ export async function generateMetadata({
   };
 }
 
+import AuthProvider from "@/components/providers/AuthProvider";
+import LocaleProvider from "@/components/providers/LocaleProvider";
+import RegionProvider from "@/components/providers/RegionProvider";
+import AppShell from "@/components/layout/AppShell";
+import TurnstileProvider from "@/components/providers/TurnstileProvider";
+
 export default async function LocaleLayout({
   children,
+  params,
 }: {
   children: React.ReactNode;
   params: Promise<{ locale: string }>;
 }) {
-  // LocaleProvider 會自動從 URL pathname 中提取 locale
-  // 這個 layout 主要負責 SEO metadata (generateMetadata)
-  return <>{children}</>;
+  const { locale: localeParam } = await params;
+  const locale = (SUPPORTED_LOCALES.includes(localeParam as Locale) ? localeParam : 'zh-TW') as Locale;
+
+  return (
+    <LocaleProvider initialLocale={locale}>
+      <RegionProvider>
+        <AuthProvider>
+          <TurnstileProvider>
+            <AppShell>{children}</AppShell>
+          </TurnstileProvider>
+        </AuthProvider>
+      </RegionProvider>
+    </LocaleProvider>
+  );
 }

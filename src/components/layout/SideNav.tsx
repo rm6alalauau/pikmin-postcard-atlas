@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { usePathname } from 'next/navigation';
-import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Box,
   List,
@@ -53,6 +52,7 @@ interface SideNavProps {
 
 export default function SideNav({ expanded, onToggle }: SideNavProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const { mode, setMode } = useThemeMode();
   const { locale, t } = useLocale();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -117,8 +117,7 @@ export default function SideNav({ expanded, onToggle }: SideNavProps) {
             <ListItem key={item.basePath} disablePadding sx={{ mb: 0.5 }}>
               <Tooltip title={expanded ? '' : t(item.labelKey)} placement="right" arrow>
                 <ListItemButton
-                  component={Link}
-                  href={fullPath}
+                  onClick={() => router.push(fullPath)}
                   selected={isActive}
                   sx={{
                     mx: 1,

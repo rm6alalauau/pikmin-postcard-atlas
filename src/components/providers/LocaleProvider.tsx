@@ -32,14 +32,18 @@ function extractLocaleFromPath(pathname: string): Locale | null {
   return null;
 }
 
-export default function LocaleProvider({ children }: { children: React.ReactNode }) {
+export default function LocaleProvider({ 
+  children, 
+  initialLocale 
+}: { 
+  children: React.ReactNode; 
+  initialLocale: Locale;
+}) {
   const pathname = usePathname();
   const router = useRouter();
 
-  // 初始化：優先從 URL 提取語系
-  const [locale, setLocaleState] = useState<Locale>(() => {
-    return extractLocaleFromPath(pathname) || 'zh-TW';
-  });
+  // 初始化：優先使用 Server 傳來的 initialLocale，確保 Hydration 一致
+  const [locale, setLocaleState] = useState<Locale>(initialLocale);
 
   // 當 pathname 改變時（例如用戶透過瀏覽器前進/後退），同步 locale
   useEffect(() => {
@@ -50,18 +54,7 @@ export default function LocaleProvider({ children }: { children: React.ReactNode
     }
   }, [pathname, locale]);
 
-  // 首次掛載時，如果 URL 沒有 locale（舊版路由），從 storage/browser 偵測
-  useEffect(() => {
-    const urlLocale = extractLocaleFromPath(pathname);
-    if (!urlLocale) {
-      const saved = localStorage.getItem(STORAGE_KEY) as Locale | null;
-      if (saved && VALID_LOCALES.includes(saved)) {
-        setLocaleState(saved);
-      } else {
-        setLocaleState(detectBrowserLocale());
-      }
-    }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   /**
    * 切換語系：更新 state、localStorage，並導航到對應 URL
