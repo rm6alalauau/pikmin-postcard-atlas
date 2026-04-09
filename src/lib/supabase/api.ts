@@ -47,6 +47,31 @@ async function proxyHeaders(): Promise<Record<string, string>> {
   return headers;
 }
 
+/**
+ * Smart proxy fetch: automatically retries on 403 (Turnstile not ready yet).
+ * This handles the race condition where API calls fire before Turnstile widget loads.
+ */
+async function proxyFetch(url: string, options: RequestInit & { retries?: number } = {}): Promise<Response> {
+  const maxRetries = options.retries ?? 2;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const headers = await proxyHeaders();
+    const res = await fetch(url, { ...options, headers: { ...headers, ...(options.headers as Record<string, string> || {}) } });
+
+    if (res.status === 403 && attempt < maxRetries) {
+      // Turnstile token was missing or invalid — wait and retry
+      console.log(`Proxy 403 on ${url}, retrying in ${(attempt + 1) * 2}s (Turnstile may still be loading)...`);
+      await new Promise((r) => setTimeout(r, (attempt + 1) * 2000));
+      continue;
+    }
+
+    return res;
+  }
+
+  // Should never reach here, but just in case
+  return fetch(url, { ...options, headers: await proxyHeaders() });
+}
+
 // =============================================
 // Utility
 // =============================================
@@ -98,10 +123,8 @@ export async function fetchNearbyPostcards(
 
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     try {
-      const headers = await proxyHeaders();
-      const res = await fetch('/api/postcards/nearby', {
+      const res = await proxyFetch('/api/postcards/nearby', {
         method: 'POST',
-        headers,
         body: JSON.stringify({ user_lat: userLat, user_lng: userLng, radius_m: radiusM }),
       });
 
@@ -143,10 +166,8 @@ export async function fetchRandomPostcards(params?: {
   maxLng?: number;
 }): Promise<Postcard[]> {
   try {
-    const headers = await proxyHeaders();
-    const res = await fetch('/api/postcards/random', {
+    const res = await proxyFetch('/api/postcards/random', {
       method: 'POST',
-      headers,
       body: JSON.stringify({
         p_limit: params?.limit ?? 50,
         p_tag: params?.tag ?? null,
@@ -188,10 +209,8 @@ export async function fetchAllPostcards(): Promise<Postcard[]> {
  */
 export async function fetchAllTags(): Promise<string[]> {
   try {
-    const headers = await proxyHeaders();
-    const res = await fetch('/api/postcards/tags', {
+    const res = await proxyFetch('/api/postcards/tags', {
       method: 'GET',
-      headers,
     });
 
     if (!res.ok) return [];
@@ -211,10 +230,8 @@ export async function searchPostcards(keyword: string, limit: number = 50): Prom
 
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     try {
-      const headers = await proxyHeaders();
-      const res = await fetch('/api/postcards/search', {
+      const res = await proxyFetch('/api/postcards/search', {
         method: 'POST',
-        headers,
         body: JSON.stringify({ keyword, limit }),
       });
 
@@ -248,10 +265,8 @@ export async function searchPostcards(keyword: string, limit: number = 50): Prom
  */
 export async function fetchHolders(postcardGuid: string): Promise<Holder[]> {
   try {
-    const headers = await proxyHeaders();
-    const res = await fetch('/api/postcards/holders', {
+    const res = await proxyFetch('/api/postcards/holders', {
       method: 'POST',
-      headers,
       body: JSON.stringify({ postcard_guid: postcardGuid }),
     });
 
@@ -269,10 +284,8 @@ export async function fetchHolders(postcardGuid: string): Promise<Holder[]> {
  */
 export async function fetchPostcardByGuid(guid: string): Promise<Postcard | null> {
   try {
-    const headers = await proxyHeaders();
-    const res = await fetch('/api/postcards/detail', {
+    const res = await proxyFetch('/api/postcards/detail', {
       method: 'POST',
-      headers,
       body: JSON.stringify({ guid }),
     });
 
@@ -294,10 +307,8 @@ export async function fetchTrendingPostcards(limit: number = 50): Promise<Postca
 
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     try {
-      const headers = await proxyHeaders();
-      const res = await fetch('/api/postcards/trending', {
+      const res = await proxyFetch('/api/postcards/trending', {
         method: 'POST',
-        headers,
         body: JSON.stringify({ p_limit: limit }),
       });
 
@@ -337,10 +348,8 @@ export async function fetchTrendingPostcards(limit: number = 50): Promise<Postca
  */
 export async function fetchPostcardCount(): Promise<number> {
   try {
-    const headers = await proxyHeaders();
-    const res = await fetch('/api/postcards/count', {
+    const res = await proxyFetch('/api/postcards/count', {
       method: 'GET',
-      headers,
     });
 
     if (!res.ok) return 0;

@@ -5,9 +5,7 @@ import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile';
 import { registerTurnstileGetter } from '@/lib/supabase/api';
 
 interface TurnstileContextValue {
-  /** Get a fresh Turnstile token. Returns the token string or null on failure. */
   getToken: () => Promise<string | null>;
-  /** Whether Turnstile is ready */
   ready: boolean;
 }
 
@@ -24,62 +22,56 @@ export default function TurnstileProvider({ children }: { children: React.ReactN
   const widgetRef = useRef<TurnstileInstance | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
-  const resolveRef = useRef<((token: string | null) => void) | null>(null);
+  // Queue of promises waiting for the first token
+  const waitersRef = useRef<((token: string | null) => void)[]>([]);
 
   const handleSuccess = useCallback((t: string) => {
     setToken(t);
     setReady(true);
-    // If there's a pending getToken call, resolve it
-    if (resolveRef.current) {
-      resolveRef.current(t);
-      resolveRef.current = null;
-    }
+    // Resolve ALL pending waiters with this token
+    const waiters = waitersRef.current;
+    waitersRef.current = [];
+    waiters.forEach((resolve) => resolve(t));
   }, []);
 
   const handleExpire = useCallback(() => {
     setToken(null);
-    // Auto-refresh
+    // Auto-refresh — Turnstile will call onSuccess again with a new token
     widgetRef.current?.reset();
   }, []);
 
   const handleError = useCallback(() => {
     setToken(null);
-    if (resolveRef.current) {
-      resolveRef.current(null);
-      resolveRef.current = null;
-    }
+    // Resolve all waiters with null
+    const waiters = waitersRef.current;
+    waitersRef.current = [];
+    waiters.forEach((resolve) => resolve(null));
   }, []);
 
   const getToken = useCallback(async (): Promise<string | null> => {
-    // If we already have a valid token, return it and then refresh for next use
+    // If we already have a token, return it immediately (reuse, don't consume)
     if (token) {
-      const currentToken = token;
-      // Reset for next call (Turnstile tokens are single-use on the server)
-      setToken(null);
-      // Trigger a background refresh
-      setTimeout(() => widgetRef.current?.reset(), 0);
-      return currentToken;
+      return token;
     }
 
-    // Otherwise, trigger a new verification and wait for it
-    widgetRef.current?.reset();
+    // Token not ready yet — wait for Turnstile to produce one
     return new Promise<string | null>((resolve) => {
-      resolveRef.current = resolve;
-      // Timeout after 15s
+      waitersRef.current.push(resolve);
+      // Timeout after 8 seconds
       setTimeout(() => {
-        if (resolveRef.current === resolve) {
-          resolveRef.current = null;
+        const idx = waitersRef.current.indexOf(resolve);
+        if (idx !== -1) {
+          waitersRef.current.splice(idx, 1);
           resolve(null);
         }
-      }, 15000);
+      }, 8000);
     });
   }, [token]);
 
-  // Skip rendering on server / when no site key is available
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  // Register getToken with the API layer for automatic token injection
+  // Register getToken with the API layer
   useEffect(() => {
     registerTurnstileGetter(getToken);
   }, [getToken]);

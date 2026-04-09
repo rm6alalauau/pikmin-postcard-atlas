@@ -1,6 +1,6 @@
 // =============================================
 // Shared utilities for Cloudflare Pages Functions
-// Turnstile verification, Supabase init, CORS
+// Turnstile verification (with caching), Supabase init, CORS
 // =============================================
 
 /** Standard CORS headers for API responses */
@@ -26,11 +26,35 @@ export function errorResponse(message: string, status = 400): Response {
   return jsonResponse({ error: message }, status);
 }
 
+// =============================================
+// Turnstile token verification with caching
+// Tokens are single-use at Cloudflare's siteverify API, so we cache
+// the result to allow the same token to be reused for concurrent requests.
+// =============================================
+
+const VERIFIED_TOKENS = new Map<string, number>(); // token -> verified_at timestamp
+const TOKEN_TTL_MS = 280_000; // ~4.7 minutes (Turnstile tokens expire at 5 min)
+
+function cleanExpiredTokens() {
+  if (VERIFIED_TOKENS.size > 5000) {
+    const now = Date.now();
+    for (const [k, v] of VERIFIED_TOKENS) {
+      if (now - v > TOKEN_TTL_MS) VERIFIED_TOKENS.delete(k);
+    }
+  }
+}
+
 /**
  * Verify Cloudflare Turnstile token on the server side.
- * Returns true if the token is valid (user is human).
+ * Caches successful results so the same token can serve multiple concurrent requests.
  */
 export async function verifyTurnstile(token: string, secretKey: string, ip?: string): Promise<boolean> {
+  // Check cache first
+  const cachedAt = VERIFIED_TOKENS.get(token);
+  if (cachedAt && Date.now() - cachedAt < TOKEN_TTL_MS) {
+    return true;
+  }
+
   try {
     const formData = new URLSearchParams();
     formData.append('secret', secretKey);
@@ -44,7 +68,14 @@ export async function verifyTurnstile(token: string, secretKey: string, ip?: str
     });
 
     const data = (await res.json()) as { success: boolean };
-    return data.success === true;
+
+    if (data.success) {
+      VERIFIED_TOKENS.set(token, Date.now());
+      cleanExpiredTokens();
+      return true;
+    }
+
+    return false;
   } catch (e) {
     console.error('Turnstile verification failed:', e);
     return false;
@@ -52,8 +83,7 @@ export async function verifyTurnstile(token: string, secretKey: string, ip?: str
 }
 
 /**
- * Build Supabase REST API headers using the service-role key (hidden from frontend).
- * This key should be set as SUPABASE_SERVICE_ROLE_KEY in Cloudflare environment variables.
+ * Build Supabase REST API headers using the service-role key.
  */
 export function supabaseHeaders(serviceRoleKey: string): Record<string, string> {
   return {
@@ -162,7 +192,7 @@ export async function requireTurnstile(request: Request, env: any): Promise<Resp
     return errorResponse('Turnstile verification failed — are you a robot?', 403);
   }
 
-  return null; // All good
+  return null;
 }
 
 /** Get Supabase config from env, with fallbacks for dev */
