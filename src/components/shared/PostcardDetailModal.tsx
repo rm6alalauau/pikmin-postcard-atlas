@@ -21,6 +21,7 @@ import {
   DialogActions,
 } from '@mui/material';
 import { TransitionProps } from '@mui/material/transitions';
+import { useLocale } from '@/components/providers/LocaleProvider';
 import CloseIcon from '@mui/icons-material/Close';
 import NavigationIcon from '@mui/icons-material/Navigation';
 import ShareOutlinedIcon from '@mui/icons-material/ShareOutlined';
@@ -34,7 +35,6 @@ import { formatDistance, timeAgo } from '@/lib/mockData';
 import { fetchHolders, addHolder, addPostcardTag, reportPostcardTag } from '@/lib/supabase/api';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { useLocale } from '@/components/providers/LocaleProvider';
 import { useRouter } from 'next/navigation';
 
 const SlideTransition = React.forwardRef(function Transition(
@@ -50,6 +50,7 @@ interface PostcardDetailModalProps {
   postcard: Postcard | null;
   userLat?: number;
   userLng?: number;
+  onHolderUpdate?: () => void;
 }
 
 export default function PostcardDetailModal({
@@ -58,9 +59,10 @@ export default function PostcardDetailModal({
   postcard,
   userLat,
   userLng,
+  onHolderUpdate,
 }: PostcardDetailModalProps) {
   const { user } = useAuth();
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const router = useRouter();
   const [showAddForm, setShowAddForm] = useState(false);
   const [friendCode, setFriendCode] = useState('');
@@ -312,9 +314,10 @@ export default function PostcardDetailModal({
                     label={`#${tag}`}
                     size="small"
                     variant="outlined"
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.stopPropagation();
                       onClose();
-                      router.push(`/explore?tag=${encodeURIComponent(tag)}`);
+                      router.push(`/${locale}/explore?tag=${encodeURIComponent(tag)}`);
                     }}
                     onDelete={user ? () => setTagReportTarget(tag) : undefined}
                     sx={{
