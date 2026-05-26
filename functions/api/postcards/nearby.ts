@@ -1,7 +1,7 @@
 // POST /api/postcards/nearby
 // Proxy for Supabase RPC: nearby_postcards
 
-import { handleOptions, jsonResponse, errorResponse, requireTurnstile, getSupabaseConfig, supabaseRpc } from '../_shared';
+import { handleOptions, jsonResponse, errorResponse, getSupabaseConfig, supabaseRpc } from '../_shared';
 
 export async function onRequestOptions() {
   return handleOptions();
@@ -9,10 +9,6 @@ export async function onRequestOptions() {
 
 export async function onRequestPost(context: any) {
   const { request, env } = context;
-
-  // 1. Verify Turnstile
-  const blocked = await requireTurnstile(request, env);
-  if (blocked) return blocked;
 
   // 2. Parse body
   let body: any;
@@ -22,7 +18,7 @@ export async function onRequestPost(context: any) {
     return errorResponse('Invalid JSON body');
   }
 
-  const { user_lat, user_lng, radius_m } = body;
+  const { user_lat, user_lng, radius_m, limit } = body;
   if (user_lat == null || user_lng == null || radius_m == null) {
     return errorResponse('Missing required fields: user_lat, user_lng, radius_m');
   }
@@ -33,6 +29,7 @@ export async function onRequestPost(context: any) {
     user_lat,
     user_lng,
     radius_m,
+    max_limit: limit !== undefined ? limit : 300,
   });
 
   if (error) {

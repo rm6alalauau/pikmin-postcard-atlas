@@ -5,7 +5,7 @@
 // =============================================
 
 import { createClient } from './client';
-import type { Postcard, Holder } from '@/types';
+import type { Postcard, Holder, WishlistItem } from '@/types';
 
 export interface Feedback {
   id: string;
@@ -19,37 +19,13 @@ export interface Feedback {
 
 const supabase = createClient();
 
-// =============================================
-// Turnstile token injection
-// =============================================
-
-/** Shared reference to the Turnstile getToken function, injected by TurnstileProvider */
-let _getToken: (() => Promise<string | null>) | null = null;
-
-/** Called by TurnstileProvider to register its getToken method */
-export function registerTurnstileGetter(fn: () => Promise<string | null>) {
-  _getToken = fn;
-}
-
-/** Get a Turnstile token, or null if not available */
-async function getTurnstileToken(): Promise<string | null> {
-  if (!_getToken) return null;
-  return _getToken();
-}
-
-/** Construct headers with Turnstile token for proxy requests */
+/** Construct headers for proxy requests */
 async function proxyHeaders(): Promise<Record<string, string>> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  const token = await getTurnstileToken();
-  if (token) {
-    headers['X-Turnstile-Token'] = token;
-  }
-  return headers;
+  return { 'Content-Type': 'application/json' };
 }
 
 /**
- * Smart proxy fetch: automatically retries on 403 (Turnstile not ready yet).
- * This handles the race condition where API calls fire before Turnstile widget loads.
+ * Smart proxy fetch: handles basic retry if CF times out.
  */
 async function proxyFetch(url: string, options: RequestInit & { retries?: number } = {}): Promise<Response> {
   const maxRetries = options.retries ?? 2;
@@ -59,8 +35,7 @@ async function proxyFetch(url: string, options: RequestInit & { retries?: number
     const res = await fetch(url, { ...options, headers: { ...headers, ...(options.headers as Record<string, string> || {}) } });
 
     if (res.status === 403 && attempt < maxRetries) {
-      // Turnstile token was missing or invalid — wait and retry
-      console.log(`Proxy 403 on ${url}, retrying in ${(attempt + 1) * 2}s (Turnstile may still be loading)...`);
+      console.log(`Proxy 403 on ${url}, retrying in ${(attempt + 1) * 2}s...`);
       await new Promise((r) => setTimeout(r, (attempt + 1) * 2000));
       continue;
     }
@@ -68,7 +43,6 @@ async function proxyFetch(url: string, options: RequestInit & { retries?: number
     return res;
   }
 
-  // Should never reach here, but just in case
   return fetch(url, { ...options, headers: await proxyHeaders() });
 }
 
@@ -106,7 +80,8 @@ export function haversineMeters(
 export async function fetchNearbyPostcards(
   userLat: number,
   userLng: number,
-  radiusM: number
+  radiusM: number,
+  limit?: number
 ): Promise<(Postcard & { distance_m: number; holder_count: number })[]> {
   const mapRow = (row: Record<string, unknown>) => ({
     guid: row.guid as string,
@@ -125,20 +100,21 @@ export async function fetchNearbyPostcards(
     try {
       const res = await proxyFetch('/api/postcards/nearby', {
         method: 'POST',
-        body: JSON.stringify({ user_lat: userLat, user_lng: userLng, radius_m: radiusM }),
+        body: JSON.stringify({ 
+          user_lat: userLat, 
+          user_lng: userLng, 
+          radius_m: radiusM,
+          limit: limit 
+        }),
       });
 
       if (!res.ok) {
-        throw new Error(`Proxy error: ${res.status}`);
+        const errText = await res.text();
+        throw new Error(`Proxy error ${res.status}: ${errText}`);
       }
 
       const data = await res.json();
       if (Array.isArray(data)) {
-        if (data.length === 0 && attempt < delays.length) {
-          console.log(`Radar effort ${attempt + 1}: 0 results, retrying after ${delays[attempt]}ms...`);
-          await new Promise((r) => setTimeout(r, delays[attempt]));
-          continue;
-        }
         return data.map(mapRow);
       }
     } catch (err) {
@@ -164,6 +140,8 @@ export async function fetchRandomPostcards(params?: {
   maxLat?: number;
   minLng?: number;
   maxLng?: number;
+  countryCode?: string | null;
+  subRegion?: string | null;
 }): Promise<Postcard[]> {
   try {
     const res = await proxyFetch('/api/postcards/random', {
@@ -175,6 +153,8 @@ export async function fetchRandomPostcards(params?: {
         p_max_lat: params?.maxLat ?? null,
         p_min_lng: params?.minLng ?? null,
         p_max_lng: params?.maxLng ?? null,
+        p_country_code: params?.countryCode ?? null,
+        p_sub_region: params?.subRegion ?? null,
       }),
     });
 
@@ -189,6 +169,7 @@ export async function fetchRandomPostcards(params?: {
       lng: (row.longitude ?? row.lng) as number,
       image_url: row.image_url as string,
       tags: (row.tags as string[]) || [],
+      sub_region: (row.sub_region as string) || undefined,
     }));
   } catch (err) {
     console.warn('fetchRandomPostcards proxy failed:', err);
@@ -225,14 +206,34 @@ export async function fetchAllTags(): Promise<string[]> {
 /**
  * 依關鍵字搜尋明信片名稱 (透過 Proxy)
  */
-export async function searchPostcards(keyword: string, limit: number = 50): Promise<Postcard[]> {
+export async function searchPostcards(params: {
+  keyword: string;
+  limit?: number;
+  exactMatch?: boolean;
+  minLat?: number;
+  maxLat?: number;
+  minLng?: number;
+  maxLng?: number;
+  countryCode?: string | null;
+}): Promise<Postcard[]> {
+  const { keyword } = params;
+  const limit = params.limit ?? 50;
   const delays = [2000, 3500, 5000];
 
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     try {
       const res = await proxyFetch('/api/postcards/search', {
         method: 'POST',
-        body: JSON.stringify({ keyword, limit }),
+        body: JSON.stringify({
+          keyword,
+          limit,
+          exact_match: params.exactMatch ?? false,
+          p_min_lat: params.minLat ?? null,
+          p_max_lat: params.maxLat ?? null,
+          p_min_lng: params.minLng ?? null,
+          p_max_lng: params.maxLng ?? null,
+          p_country_code: params.countryCode ?? null,
+        }),
       });
 
       if (!res.ok) throw new Error(`Proxy error: ${res.status}`);
@@ -302,44 +303,50 @@ export async function fetchPostcardByGuid(guid: string): Promise<Postcard | null
 /**
  * 撈取熱門明信片 (透過 Proxy → Supabase RPC)
  */
-export async function fetchTrendingPostcards(limit: number = 50): Promise<Postcard[]> {
-  const delays = [2500, 4000, 5500];
+export async function fetchTrendingPostcards(params?: {
+  limit?: number;
+  minLat?: number;
+  maxLat?: number;
+  minLng?: number;
+  maxLng?: number;
+  countryCode?: string | null;
+  subRegion?: string | null;
+}): Promise<Postcard[]> {
+  const limit = params?.limit ?? 50;
 
-  for (let attempt = 0; attempt <= delays.length; attempt++) {
-    try {
-      const res = await proxyFetch('/api/postcards/trending', {
-        method: 'POST',
-        body: JSON.stringify({ p_limit: limit }),
-      });
+  try {
+    const res = await proxyFetch('/api/postcards/trending', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_limit: limit,
+        p_min_lat: params?.minLat ?? null,
+        p_max_lat: params?.maxLat ?? null,
+        p_min_lng: params?.minLng ?? null,
+        p_max_lng: params?.maxLng ?? null,
+        p_country_code: params?.countryCode ?? null,
+        p_sub_region: params?.subRegion ?? null,
+      }),
+    });
 
-      if (!res.ok) throw new Error(`Proxy error: ${res.status}`);
-      const data = await res.json();
+    if (!res.ok) throw new Error(`Proxy error: ${res.status}`);
+    const data = await res.json();
 
-      if (Array.isArray(data)) {
-        if (data.length === 0 && attempt < delays.length) {
-          console.log(`Trending effort ${attempt + 1}: 0 results, retrying...`);
-          await new Promise((r) => setTimeout(r, delays[attempt]));
-          continue;
-        }
-        return data.map((row: Record<string, unknown>) => ({
-          guid: row.guid as string,
-          name: row.name as string,
-          lat: (row.latitude ?? row.lat) as number,
-          lng: (row.longitude ?? row.lng) as number,
-          image_url: row.image_url as string,
-          tags: (row.tags as string[]) || [],
-          holder_count: (row.recent_holder_count ?? row.holder_count ?? 0) as number,
-        }));
-      }
-    } catch (err) {
-      console.warn(`Trending attempt ${attempt + 1} failed:`, err);
-      if (attempt < delays.length) {
-        await new Promise((r) => setTimeout(r, delays[attempt]));
-      }
+    if (Array.isArray(data)) {
+      return data.map((row: Record<string, unknown>) => ({
+        guid: (row.out_guid ?? row.guid) as string,
+        name: (row.out_name ?? row.name) as string,
+        lat: (row.out_latitude ?? row.latitude ?? row.lat) as number,
+        lng: (row.out_longitude ?? row.longitude ?? row.lng) as number,
+        image_url: (row.out_image_url ?? row.image_url) as string,
+        tags: (row.out_tags as string[]) || (row.tags as string[]) || [],
+        sub_region: (row.out_sub_region as string) || (row.sub_region as string) || undefined,
+        holder_count: (row.out_recent_holder_count ?? row.recent_holder_count ?? row.out_holder_count ?? row.holder_count ?? 0) as number,
+      }));
     }
+  } catch (err) {
+    console.warn('Trending fetch failed:', err);
   }
 
-  console.warn('Trending RPC returned zero or failed after retries');
   return [];
 }
 
@@ -379,11 +386,18 @@ export async function addHolder(
     return { success: false, error: '請先登入' };
   }
 
+  // Validate required fields
+  const trimmedNickname = nickname.trim();
+  const trimmedFriendCode = friendCode.trim();
+  if (!trimmedNickname || !trimmedFriendCode) {
+    return { success: false, error: '暱稱與好友代碼為必填' };
+  }
+
   const { error } = await supabase.from('holders').insert({
     postcard_guid: postcardGuid,
     user_id: userData.user.id,
-    nickname,
-    friend_code: friendCode,
+    nickname: trimmedNickname,
+    friend_code: trimmedFriendCode,
     note,
   });
 
@@ -556,4 +570,180 @@ export async function fetchUserFeedbacks(): Promise<Feedback[]> {
   }
 
   return data as Feedback[];
+}
+
+// =============================================
+// Wishlist (願望清單)
+// =============================================
+
+/**
+ * 將明信片加入願望清單
+ */
+export async function addToWishlist(
+  postcardGuid: string,
+  isPublic: boolean = true
+): Promise<{ success: boolean; already_exists?: boolean; error?: string }> {
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData?.user) return { success: false, error: '請先登入' };
+
+  try {
+    const res = await proxyFetch('/api/wishlists/add', {
+      method: 'POST',
+      body: JSON.stringify({
+        postcard_guid: postcardGuid,
+        user_id: userData.user.id,
+        is_public: isPublic,
+      }),
+    });
+
+    const data = await res.json();
+    if (data.already_exists) return { success: true, already_exists: true };
+    if (!res.ok) return { success: false, error: data.error || '加入失敗' };
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err.message };
+  }
+}
+
+/**
+ * 從願望清單移除
+ */
+export async function removeFromWishlist(
+  postcardGuid: string
+): Promise<{ success: boolean; error?: string }> {
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData?.user) return { success: false, error: '請先登入' };
+
+  try {
+    const res = await proxyFetch('/api/wishlists/remove', {
+      method: 'POST',
+      body: JSON.stringify({
+        postcard_guid: postcardGuid,
+        user_id: userData.user.id,
+      }),
+    });
+
+    if (!res.ok) {
+      const data = await res.json();
+      return { success: false, error: data.error || '移除失敗' };
+    }
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err.message };
+  }
+}
+
+/**
+ * 取得使用者的願望清單
+ */
+export async function fetchUserWishlist(): Promise<WishlistItem[]> {
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData?.user) return [];
+
+  try {
+    const res = await proxyFetch('/api/wishlists/list', {
+      method: 'POST',
+      body: JSON.stringify({ user_id: userData.user.id }),
+    });
+
+    if (!res.ok) return [];
+    const data = await res.json();
+    if (!Array.isArray(data)) return [];
+
+    return data
+      .filter((row: any) => row.postcards !== null)
+      .map((row: any) => {
+        const p = Array.isArray(row.postcards) ? row.postcards[0] : row.postcards;
+        return {
+          postcard_guid: row.postcard_guid,
+          is_public: row.is_public,
+          created_at: row.created_at,
+          guid: p.guid,
+          name: p.name,
+          lat: p.latitude,
+          lng: p.longitude,
+          image_url: p.image_url,
+          tags: p.tags || [],
+        };
+      });
+  } catch (err) {
+    console.warn('fetchUserWishlist failed:', err);
+    return [];
+  }
+}
+
+/**
+ * 取得某張明信片的公開願望數量 + 當前使用者是否已加入
+ */
+export async function fetchWishlistCount(
+  postcardGuid: string
+): Promise<{ count: number; user_wishlisted: boolean }> {
+  const { data: userData } = await supabase.auth.getUser();
+
+  try {
+    const res = await proxyFetch('/api/wishlists/count', {
+      method: 'POST',
+      body: JSON.stringify({
+        postcard_guid: postcardGuid,
+        user_id: userData?.user?.id || null,
+      }),
+    });
+
+    if (!res.ok) return { count: 0, user_wishlisted: false };
+    return await res.json();
+  } catch {
+    return { count: 0, user_wishlisted: false };
+  }
+}
+
+/**
+ * 切換願望清單項目的公開/私人狀態
+ */
+export async function toggleWishlistPublic(
+  postcardGuid: string,
+  isPublic: boolean
+): Promise<{ success: boolean; error?: string }> {
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData?.user) return { success: false, error: '請先登入' };
+
+  const { error } = await supabase
+    .from('wishlists')
+    .update({ is_public: isPublic })
+    .eq('postcard_guid', postcardGuid)
+    .eq('user_id', userData.user.id);
+
+  if (error) {
+    console.error('Failed to toggle wishlist public:', error);
+    return { success: false, error: error.message };
+  }
+  return { success: true };
+}
+
+// =============================================
+// Holders 空白資料回填
+// =============================================
+
+/**
+ * 將使用者的 nickname + friend_code 回填到自己所有空白的 holders 紀錄
+ */
+export async function backfillHoldersMeta(
+  nickname: string,
+  friendCode: string
+): Promise<{ success: boolean; updated: number }> {
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData?.user) return { success: false, updated: 0 };
+
+  const { data, error } = await supabase
+    .from('holders')
+    .update({ nickname, friend_code: friendCode, updated_at: new Date().toISOString() })
+    .eq('user_id', userData.user.id)
+    .or('nickname.eq.,friend_code.eq.')
+    .select('id');
+
+  if (error) {
+    console.error('Failed to backfill holders:', error);
+    return { success: false, updated: 0 };
+  }
+
+  return { success: true, updated: data?.length || 0 };
 }

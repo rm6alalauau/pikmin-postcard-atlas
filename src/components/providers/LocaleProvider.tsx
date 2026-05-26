@@ -19,7 +19,7 @@ const LocaleContext = createContext<LocaleContextType>({
 export const useLocale = () => useContext(LocaleContext);
 
 const STORAGE_KEY = 'pikmin-locale';
-const VALID_LOCALES: Locale[] = ['zh-TW', 'ja', 'en'];
+const VALID_LOCALES: Locale[] = ['zh-TW', 'ja', 'en', 'ko'];
 
 /**
  * 從 URL pathname 中提取 locale (e.g. /ja/explore → 'ja')

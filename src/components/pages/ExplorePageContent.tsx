@@ -24,12 +24,14 @@ import SearchIcon from '@mui/icons-material/Search';
 import CloseIcon from '@mui/icons-material/Close';
 import PublicIcon from '@mui/icons-material/Public';
 import { fetchRandomPostcards, fetchAllTags, fetchPostcardByGuid, fetchTrendingPostcards, searchPostcards } from '@/lib/supabase/api';
-import { getSubRegionFromCoords, getSubRegionBoundingBox, getSubRegionNames, getRegionBoundingBox } from '@/lib/regions';
+import { cardUrl } from '@/lib/imageUtils';
+import { getSubRegionFromCoords, getSubRegionBoundingBox, getSubRegionNames, getSubRegionNameKey, getRegionBoundingBox, REGION_GROUPS } from '@/lib/regions';
 import { useRegion } from '@/components/providers/RegionProvider';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import PostcardDetailModal from '@/components/shared/PostcardDetailModal';
 import type { Postcard } from '@/types';
 import { useSearchParams } from 'next/navigation';
+import { useAuth } from '@/components/providers/AuthProvider';
 
 const MASONRY_BREAKPOINTS = {
   default: 4,
@@ -54,7 +56,7 @@ const setScrollRef = (elem: HTMLDivElement | null) => {
   }
 };
 
-const CARD_HEIGHTS = [200, 260, 180, 300, 220, 240, 280, 190, 250, 320, 210, 270];
+const CARD_HEIGHTS = [220, 250, 200, 240, 210, 230, 260, 205, 235, 245, 215, 225];
 
 export default function ExplorePage() {
   return (
@@ -67,6 +69,7 @@ export default function ExplorePage() {
 function ExplorePageContent() {
   const { t } = useLocale();
   const { region, setRegion, currentRegion, allRegions } = useRegion();
+  const { user } = useAuth();
 
   const [allPostcards, setAllPostcards] = useState<Postcard[]>([]);
   const [allTags, setAllTags] = useState<string[]>([]);
@@ -81,6 +84,7 @@ function ExplorePageContent() {
 
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [exactMatch, setExactMatch] = useState(false);
 
   const searchParams = useSearchParams();
 
@@ -91,6 +95,14 @@ function ExplorePageContent() {
 
   // 動態取得可用子區域名稱
   const availableSubRegions = useMemo(() => getSubRegionNames(region), [region]);
+
+  // 翻譯子區域名稱（如果有對應的 i18n key 就翻譯，否則用原文）
+  const translateSR = (name: string) => {
+    const key = getSubRegionNameKey(region, name);
+    if (!key) return name;
+    const translated = t(key as any);
+    return translated === key ? name : translated; // 如果翻譯結果等於 key 本身，表示沒有翻譯，用原文
+  };
 
   // 1. Initial Data Fetch (Tags)
   useEffect(() => {
@@ -124,82 +136,111 @@ function ExplorePageContent() {
     setParamsReady(true);
   }, [searchParams]);
 
-  // Debounce search
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(searchInput.trim());
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [searchInput]);
+  const [submittedSearch, setSubmittedSearch] = useState('');
+  const [searchError, setSearchError] = useState('');
 
   // 2. Refresh Postcards
   useEffect(() => {
     if (!paramsReady) return;
+    
+    let active = true; // Use active flag to prevent race conditions
 
     async function loadData() {
       setLoading(true);
       try {
-        if (debouncedSearch) {
-          const postcards = await searchPostcards(debouncedSearch, 50);
-          setAllPostcards(postcards);
-        } else if (trendingMode) {
-          const postcards = await fetchTrendingPostcards(50);
-          setAllPostcards(postcards);
-        } else {
-          // 先取得該區域的整體 bounding box（例如：台灣全境 or 日本全境）
-          let minLat: number | undefined, maxLat: number | undefined, minLng: number | undefined, maxLng: number | undefined;
+        const countryCode: string = region;
+        // 當有選子區域時，使用 DB 端的 sub_region 欄位精確查詢（不再依賴前端 bbox 過濾）
+        const subRegion = selectedSubRegion || undefined;
 
+        let postcards: Postcard[] = [];
+        const DISPLAY_LIMIT = selectedSubRegion ? 100 : 50;
+        if (submittedSearch) {
+          // 搜尋模式仍使用 bbox（搜尋是全文匹配，不需要 sub_region 過濾）
+          let minLat: number | undefined, maxLat: number | undefined, minLng: number | undefined, maxLng: number | undefined;
           if (selectedSubRegion) {
-            // 已選子區域 → 使用子區域 bbox
             const bbox = getSubRegionBoundingBox(region, selectedSubRegion);
             if (bbox) {
-              minLat = bbox.minLat; maxLat = bbox.maxLat;
-              minLng = bbox.minLng; maxLng = bbox.maxLng;
-            }
-          } else {
-            // 未選子區域 → 使用整個區域的 bbox（確保日本區域不會撈到台灣資料）
-            const regionBbox = getRegionBoundingBox(region);
-            if (regionBbox) {
-              minLat = regionBbox.minLat; maxLat = regionBbox.maxLat;
-              minLng = regionBbox.minLng; maxLng = regionBbox.maxLng;
+              const queryBox = bbox.fetchBox || bbox;
+              minLat = queryBox.minLat; maxLat = queryBox.maxLat;
+              minLng = queryBox.minLng; maxLng = queryBox.maxLng;
             }
           }
-
-          const postcards = await fetchRandomPostcards({
-            limit: 50,
-            tag: selectedTag,
-            minLat, maxLat, minLng, maxLng,
+          postcards = await searchPostcards({
+            keyword: submittedSearch,
+            limit: user ? 5000 : 200,
+            exactMatch,
+            minLat, maxLat, minLng, maxLng, countryCode
           });
-          setAllPostcards(postcards);
+        } else if (trendingMode) {
+          // 熱門模式：全球統一排行榜，不受地區篩選影響
+          postcards = await fetchTrendingPostcards({ limit: DISPLAY_LIMIT });
+        } else {
+          postcards = await fetchRandomPostcards({
+            limit: DISPLAY_LIMIT,
+            tag: selectedTag,
+            countryCode,
+            subRegion,
+          });
         }
+
+        if (active) setAllPostcards(postcards);
       } catch (err) {
         console.error('Failed to load explore data:', err);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
     loadData();
-  }, [selectedTag, selectedSubRegion, shuffleSeed, trendingMode, paramsReady, debouncedSearch, region]);
+    
+    return () => {
+      active = false;
+    };
+  }, [selectedTag, selectedSubRegion, shuffleSeed, trendingMode, paramsReady, submittedSearch, exactMatch, region]);
 
   const postcardSubRegionMap = useMemo(() => {
     const map = new Map<string, string>();
     allPostcards.forEach((p) => {
-      map.set(p.guid, getSubRegionFromCoords(region, p.lat, p.lng));
+      // 優先使用 DB 回傳的 sub_region（最精確），若無則用前端計算 fallback
+      map.set(p.guid, p.sub_region || getSubRegionFromCoords(region, p.lat, p.lng));
     });
     return map;
   }, [allPostcards, region]);
 
   const handleSearchChange = (val: string) => {
     setSearchInput(val);
-    if (val) {
+    setSearchError(''); // Clear error on typing
+  };
+
+  const handleSearchSubmit = () => {
+    const trimmed = searchInput.trim();
+    if (trimmed.length === 1 && !exactMatch) {
+      setSearchError('請至少輸入2個字，或啟用「完全符合」來搜尋單字 (Enter 2+ chars, or enable "Exact match" for single char)');
+      return;
+    }
+    
+    // 進入搜尋模式，重置其他過濾器
+    if (trimmed) {
       setSelectedTag(null);
       setSelectedSubRegion(null);
       setTrendingMode(false);
     }
+    setSearchError('');
+    setSubmittedSearch(trimmed);
+  };
+  
+  const handleClearSearch = () => {
+    setSearchInput('');
+    setSearchError('');
+    setSubmittedSearch('');
   };
 
+  const [shuffleCooldown, setShuffleCooldown] = useState(false);
+
   const handleShuffle = () => {
+    if (shuffleCooldown) return;
     setShuffleSeed((s) => s + 1);
+    setShuffleCooldown(true);
+    setTimeout(() => setShuffleCooldown(false), 2000);
   };
 
   const handleOpenDetail = (postcard: Postcard) => {
@@ -229,6 +270,7 @@ function ExplorePageContent() {
           icon={<ShuffleIcon />}
           label={t('explore.shuffle')}
           onClick={handleShuffle}
+          disabled={loading || shuffleCooldown}
           variant="outlined"
           sx={{ flexShrink: 0 }}
         />
@@ -236,37 +278,61 @@ function ExplorePageContent() {
 
       {/* 區域選擇器 (Region Picker) */}
       <Box
+        className="tag-chips-scroll"
         sx={{
           display: 'flex',
+          flexWrap: 'nowrap',
           gap: 0.75,
           mb: 1.5,
           pb: 0.5,
+          overflowX: 'auto',
+          maxWidth: '100%',
           alignItems: 'center',
         }}
       >
-        <PublicIcon sx={{ fontSize: 20, color: 'text.secondary', mr: 0.5 }} />
-        {allRegions.filter(r => r.subRegions.length > 0).map((r) => (
-          <Chip
-            key={r.code}
-            label={`${r.flag} ${t(r.nameKey as any)}`}
-            onClick={() => setRegion(r.code)}
-            color={region === r.code ? 'primary' : 'default'}
-            variant={region === r.code ? 'filled' : 'outlined'}
-            size="small"
-            sx={{ fontWeight: region === r.code ? 700 : 400 }}
-          />
-        ))}
+        <PublicIcon sx={{ fontSize: 20, color: 'text.secondary', mr: 0.5, flexShrink: 0 }} />
+        {REGION_GROUPS.map((group, gi) => {
+          const groupRegions = group.codes
+            .map(code => allRegions.find(r => r.code === code))
+            .filter(r => r && r.subRegions.length > 0 && !r.disabled);
+          
+          if (groupRegions.length === 0) return null;
+
+          return (
+            <React.Fragment key={gi}>
+              {gi > 0 && (
+                <Divider orientation="vertical" flexItem sx={{ mx: 0.5, height: 20, alignSelf: 'center' }} />
+              )}
+              {groupRegions.map((r) => (
+                <Chip
+                  key={r!.code}
+                  label={t(r!.nameKey as any)}
+                  onClick={() => setRegion(r!.code)}
+                  color={region === r!.code ? 'primary' : 'default'}
+                  variant={region === r!.code ? 'filled' : 'outlined'}
+                  size="small"
+                  sx={{ fontWeight: region === r!.code ? 700 : 400, flexShrink: 0 }}
+                />
+              ))}
+            </React.Fragment>
+          );
+        })}
         {/* 預留的區域顯示為 disabled */}
-        {allRegions.filter(r => r.subRegions.length === 0).map((r) => (
-          <Chip
-            key={r.code}
-            label={`${r.flag} ${t(r.nameKey as any)}`}
-            size="small"
-            variant="outlined"
-            disabled
-            sx={{ opacity: 0.5 }}
-          />
-        ))}
+        {allRegions.filter(r => r.subRegions.length === 0 || r.disabled).length > 0 && (
+          <>
+            <Divider orientation="vertical" flexItem sx={{ mx: 0.5, height: 20, alignSelf: 'center' }} />
+            {allRegions.filter(r => r.subRegions.length === 0 || r.disabled).map((r) => (
+              <Chip
+                key={r.code}
+                label={t(r.nameKey as any)}
+                size="small"
+                variant="outlined"
+                disabled
+                sx={{ opacity: 0.5, flexShrink: 0 }}
+              />
+            ))}
+          </>
+        )}
       </Box>
 
       {/* 搜尋列 */}
@@ -276,8 +342,17 @@ function ExplorePageContent() {
           placeholder={t('explore.search_placeholder')}
           value={searchInput}
           onChange={(e) => handleSearchChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              handleSearchSubmit();
+            }
+          }}
+          disabled={loading}
           variant="outlined"
           size="small"
+          error={!!searchError}
+          helperText={searchError}
           sx={{
             '& .MuiOutlinedInput-root': {
               borderRadius: 3,
@@ -290,16 +365,46 @@ function ExplorePageContent() {
                 <SearchIcon color="action" />
               </InputAdornment>
             ),
-            endAdornment: searchInput ? (
+            endAdornment: (
               <InputAdornment position="end">
-                <IconButton size="small" onClick={() => handleSearchChange('')} edge="end">
-                  <CloseIcon fontSize="small" />
+                {searchInput ? (
+                  <IconButton size="small" onClick={handleClearSearch} edge="end" disabled={loading} sx={{ mr: 0.5 }}>
+                    <CloseIcon fontSize="small" />
+                  </IconButton>
+                ) : null}
+                <IconButton 
+                  size="small" 
+                  onClick={handleSearchSubmit} 
+                  edge="end" 
+                  disabled={loading || !searchInput.trim()}
+                  color="primary"
+                >
+                  <SearchIcon fontSize="small" />
                 </IconButton>
               </InputAdornment>
-            ) : null,
+            ),
           }}
         />
       </Box>
+
+      {/* 搜尋模式選項：完全符合 */}
+      {searchInput.trim() && (
+        <Box sx={{ mb: 1.5, display: 'flex', gap: 1, alignItems: 'center' }}>
+          <Chip
+            label={t('explore.exact_match')}
+            onClick={() => {
+              setExactMatch(!exactMatch);
+              if (submittedSearch) {
+                setSubmittedSearch(searchInput.trim());
+              }
+            }}
+            color={exactMatch ? 'primary' : 'default'}
+            variant={exactMatch ? 'filled' : 'outlined'}
+            size="small"
+            sx={{ fontWeight: exactMatch ? 700 : 400 }}
+          />
+        </Box>
+      )}
 
       {/* 第一行：標籤篩選 */}
       <Box
@@ -381,7 +486,7 @@ function ExplorePageContent() {
           {availableSubRegions.map((name) => (
             <Chip
               key={name}
-              label={name}
+              label={translateSR(name)}
               onClick={() => {
                 setSelectedSubRegion(selectedSubRegion === name ? null : name);
                 setTrendingMode(false);
@@ -397,8 +502,12 @@ function ExplorePageContent() {
       {/* 筆數提示 */}
       {!loading && (
         <Typography variant="caption" color="text.secondary" sx={{ mb: 2, display: 'block' }}>
-          {trendingMode ? t('explore.showing_trending') : t('explore.showing')} {allPostcards.length} {trendingMode ? t('explore.trending_postcards') : t('explore.postcards')}
-          {selectedSubRegion && ` · ${selectedSubRegion}`}
+          {submittedSearch
+            ? `🔍 "${submittedSearch}" — ${allPostcards.length}${allPostcards.length >= 200 ? '+' : ''} ${t('explore.postcards')}`
+            : trendingMode ? t('explore.showing_trending') : t('explore.showing')
+          }
+          {!submittedSearch && ` ${allPostcards.length} ${trendingMode ? t('explore.trending_postcards') : t('explore.postcards')}`}
+          {selectedSubRegion && ` · ${translateSR(selectedSubRegion)}`}
           {selectedTag && ` · #${selectedTag}`}
         </Typography>
       )}
@@ -442,8 +551,9 @@ function ExplorePageContent() {
             <CardActionArea onClick={() => handleOpenDetail(postcard)}>
               <CardMedia
                 component="img"
-                image={postcard.image_url}
+                image={cardUrl(postcard.image_url)}
                 alt={postcard.name}
+                loading="lazy"
                 sx={{
                   height: CARD_HEIGHTS[idx % CARD_HEIGHTS.length],
                   objectFit: 'cover',
@@ -460,13 +570,14 @@ function ExplorePageContent() {
                 </Typography>
                 <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', alignItems: 'center' }}>
                   <Chip
-                    label={postcardSubRegionMap.get(postcard.guid) || ''}
+                    label={translateSR(postcardSubRegionMap.get(postcard.guid) || '')}
                     size="small"
                     sx={{
                       height: 20,
                       fontSize: '0.6rem',
-                      bgcolor: 'secondary.main',
-                      color: 'secondary.contrastText',
+                      bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(168, 213, 176, 0.15)' : 'rgba(74, 124, 89, 0.1)',
+                      color: 'primary.main',
+                      fontWeight: 600,
                     }}
                   />
                   {postcard.tags.slice(0, 1).map((tag) => (
@@ -505,6 +616,7 @@ function ExplorePageContent() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         postcard={selectedPostcard}
+        subRegionLabel={selectedPostcard ? translateSR(postcardSubRegionMap.get(selectedPostcard.guid) || '') : undefined}
       />
     </Box>
   );

@@ -85,13 +85,16 @@ export default function SideNav({ expanded, onToggle }: SideNavProps) {
           {expanded ? <ChevronLeftIcon /> : <MenuIcon />}
         </IconButton>
         {expanded && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <AutoStoriesOutlinedIcon sx={{ color: '#4A7C59', fontSize: 22 }} />
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, overflow: 'hidden' }}>
+            <AutoStoriesOutlinedIcon sx={{ color: '#4A7C59', fontSize: 22, flexShrink: 0 }} />
             <Typography
               variant="h6"
               sx={{
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                fontSize: '1.1rem',
                 background: 'linear-gradient(135deg, #4A7C59, #5B8DB8)',
                 backgroundClip: 'text',
                 WebkitBackgroundClip: 'text',
@@ -231,7 +234,7 @@ export default function SideNav({ expanded, onToggle }: SideNavProps) {
                 mt: 1.5, 
                 px: 1, 
                 fontSize: '0.65rem',
-                color: 'text.disabled',
+                color: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.45)' : 'text.disabled',
                 lineHeight: 1.3
               }}
             >

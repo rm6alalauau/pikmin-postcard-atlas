@@ -23,7 +23,7 @@ export async function generateMetadata({
       template: `%s | ${meta.title}`,
     },
     description: meta.description,
-    alternates: getAlternates(''),
+    alternates: getAlternates('', locale),
     openGraph: {
       title: meta.title,
       description: meta.description,
@@ -38,8 +38,6 @@ import AuthProvider from "@/components/providers/AuthProvider";
 import LocaleProvider from "@/components/providers/LocaleProvider";
 import RegionProvider from "@/components/providers/RegionProvider";
 import AppShell from "@/components/layout/AppShell";
-import TurnstileProvider from "@/components/providers/TurnstileProvider";
-
 export default async function LocaleLayout({
   children,
   params,
@@ -54,9 +52,7 @@ export default async function LocaleLayout({
     <LocaleProvider initialLocale={locale}>
       <RegionProvider>
         <AuthProvider>
-          <TurnstileProvider>
-            <AppShell>{children}</AppShell>
-          </TurnstileProvider>
+          <AppShell>{children}</AppShell>
         </AuthProvider>
       </RegionProvider>
     </LocaleProvider>

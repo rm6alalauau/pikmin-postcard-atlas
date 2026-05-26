@@ -26,61 +26,7 @@ export function errorResponse(message: string, status = 400): Response {
   return jsonResponse({ error: message }, status);
 }
 
-// =============================================
-// Turnstile token verification with caching
-// Tokens are single-use at Cloudflare's siteverify API, so we cache
-// the result to allow the same token to be reused for concurrent requests.
-// =============================================
 
-const VERIFIED_TOKENS = new Map<string, number>(); // token -> verified_at timestamp
-const TOKEN_TTL_MS = 280_000; // ~4.7 minutes (Turnstile tokens expire at 5 min)
-
-function cleanExpiredTokens() {
-  if (VERIFIED_TOKENS.size > 5000) {
-    const now = Date.now();
-    for (const [k, v] of VERIFIED_TOKENS) {
-      if (now - v > TOKEN_TTL_MS) VERIFIED_TOKENS.delete(k);
-    }
-  }
-}
-
-/**
- * Verify Cloudflare Turnstile token on the server side.
- * Caches successful results so the same token can serve multiple concurrent requests.
- */
-export async function verifyTurnstile(token: string, secretKey: string, ip?: string): Promise<boolean> {
-  // Check cache first
-  const cachedAt = VERIFIED_TOKENS.get(token);
-  if (cachedAt && Date.now() - cachedAt < TOKEN_TTL_MS) {
-    return true;
-  }
-
-  try {
-    const formData = new URLSearchParams();
-    formData.append('secret', secretKey);
-    formData.append('response', token);
-    if (ip) formData.append('remoteip', ip);
-
-    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: formData.toString(),
-    });
-
-    const data = (await res.json()) as { success: boolean };
-
-    if (data.success) {
-      VERIFIED_TOKENS.set(token, Date.now());
-      cleanExpiredTokens();
-      return true;
-    }
-
-    return false;
-  } catch (e) {
-    console.error('Turnstile verification failed:', e);
-    return false;
-  }
-}
 
 /**
  * Build Supabase REST API headers using the service-role key.
@@ -167,33 +113,7 @@ export async function supabaseRpc(
   }
 }
 
-/**
- * Extract and validate Turnstile token from request.
- * Returns null if valid, or an error Response if invalid.
- */
-export async function requireTurnstile(request: Request, env: any): Promise<Response | null> {
-  const turnstileSecret = env.TURNSTILE_SECRET_KEY;
 
-  // If no secret key is configured (dev mode), skip verification
-  if (!turnstileSecret) {
-    console.warn('TURNSTILE_SECRET_KEY not set — skipping verification (dev mode)');
-    return null;
-  }
-
-  const token = request.headers.get('X-Turnstile-Token');
-  if (!token) {
-    return errorResponse('Missing Turnstile token', 403);
-  }
-
-  const clientIp = request.headers.get('CF-Connecting-IP') || undefined;
-  const valid = await verifyTurnstile(token, turnstileSecret, clientIp);
-
-  if (!valid) {
-    return errorResponse('Turnstile verification failed — are you a robot?', 403);
-  }
-
-  return null;
-}
 
 /** Get Supabase config from env, with fallbacks for dev */
 export function getSupabaseConfig(env: any): { url: string; key: string } {

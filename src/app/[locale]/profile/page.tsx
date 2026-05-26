@@ -18,7 +18,7 @@ export async function generateMetadata({
   return {
     title: getPageTitle(loc, 'profile'),
     description: getPageDescription(loc),
-    alternates: getAlternates('/profile'),
+    alternates: getAlternates('/profile', loc),
   };
 }
 

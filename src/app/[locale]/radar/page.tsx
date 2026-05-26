@@ -18,7 +18,7 @@ export async function generateMetadata({
   return {
     title: getPageTitle(loc, 'radar'),
     description: getPageDescription(loc),
-    alternates: getAlternates('/radar'),
+    alternates: getAlternates('/radar', loc),
   };
 }
 

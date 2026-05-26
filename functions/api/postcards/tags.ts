@@ -1,7 +1,7 @@
 // GET /api/postcards/tags
 // Proxy for Supabase REST: fetch all unique tags
 
-import { handleOptions, jsonResponse, errorResponse, requireTurnstile, getSupabaseConfig, supabaseHeaders } from '../_shared';
+import { handleOptions, jsonResponse, errorResponse, getSupabaseConfig, supabaseHeaders } from '../_shared';
 
 export async function onRequestOptions() {
   return handleOptions();
@@ -11,8 +11,8 @@ export async function onRequestGet(context: any) {
   const { request, env } = context;
 
   // 1. Verify Turnstile
-  const blocked = await requireTurnstile(request, env);
-  if (blocked) return blocked;
+  
+  
 
   // 2. Query Supabase REST for all tags columns
   const { url, key } = getSupabaseConfig(env);

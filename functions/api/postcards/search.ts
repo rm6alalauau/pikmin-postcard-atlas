@@ -1,7 +1,7 @@
 // POST /api/postcards/search
 // Proxy for Supabase REST: postcards table text search
 
-import { handleOptions, jsonResponse, errorResponse, requireTurnstile, getSupabaseConfig, supabaseHeaders } from '../_shared';
+import { handleOptions, jsonResponse, errorResponse, getSupabaseConfig, supabaseHeaders } from '../_shared';
 
 export async function onRequestOptions() {
   return handleOptions();
@@ -9,10 +9,6 @@ export async function onRequestOptions() {
 
 export async function onRequestPost(context: any) {
   const { request, env } = context;
-
-  // 1. Verify Turnstile
-  const blocked = await requireTurnstile(request, env);
-  if (blocked) return blocked;
 
   // 2. Parse body
   let body: any;
@@ -29,14 +25,21 @@ export async function onRequestPost(context: any) {
     return errorResponse('Missing required field: keyword');
   }
 
-  // 3. Query Supabase REST API with ilike filter
+  // 3. Query Supabase REST API with ilike or exact filter
   const { url, key } = getSupabaseConfig(env);
+  const exactMatch = body.exact_match === true;
   const queryParams = new URLSearchParams({
     select: 'guid,name,latitude,longitude,image_url,tags',
-    name: `ilike.%${keyword}%`,
+    name: exactMatch ? `eq.${keyword}` : `ilike.%${keyword}%`,
     order: 'name.asc',
     limit: String(limit),
   });
+
+  if (body.p_country_code) queryParams.append('country_code', `eq.${body.p_country_code}`);
+  if (body.p_min_lat !== undefined && body.p_min_lat !== null) queryParams.append('latitude', `gte.${body.p_min_lat}`);
+  if (body.p_max_lat !== undefined && body.p_max_lat !== null) queryParams.append('latitude', `lte.${body.p_max_lat}`);
+  if (body.p_min_lng !== undefined && body.p_min_lng !== null) queryParams.append('longitude', `gte.${body.p_min_lng}`);
+  if (body.p_max_lng !== undefined && body.p_max_lng !== null) queryParams.append('longitude', `lte.${body.p_max_lng}`);
 
   try {
     const res = await fetch(`${url}/rest/v1/postcards?${queryParams}`, {

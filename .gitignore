@@ -40,3 +40,20 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 node_modules
+
+# data files (too large for git)
+portals.csv
+
+# geojson cache (can be re-downloaded)
+.geojson_cache/
+
+# wrangler
+.wrangler/
+
+# scratch / one-off scripts
+scratch_my.js
+jwt-test.js
+test_rpc.js
+inspect_db.mjs
+test_trending.mjs
+test_turf.mjs

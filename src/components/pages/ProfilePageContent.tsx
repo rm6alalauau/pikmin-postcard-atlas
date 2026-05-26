@@ -44,16 +44,21 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import BackpackOutlinedIcon from '@mui/icons-material/BackpackOutlined';
 import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
 import MailOutlineIcon from '@mui/icons-material/MailOutline';
-import type { ThemeMode, Postcard } from '@/types';
-import { fetchUserPostcards, toggleHolderActive, removeHolder } from '@/lib/supabase/api';
+import type { ThemeMode, Postcard, WishlistItem } from '@/types';
+import { fetchUserPostcards, toggleHolderActive, removeHolder, fetchUserWishlist, removeFromWishlist, backfillHoldersMeta, toggleWishlistPublic } from '@/lib/supabase/api';
+import { thumbnailUrl } from '@/lib/imageUtils';
 import PostcardDetailModal from '@/components/shared/PostcardDetailModal';
 import FeedbackModal from '@/components/shared/FeedbackModal';
 import MyFeedbacks from '@/components/profile/MyFeedbacks';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import { useRegion } from '@/components/providers/RegionProvider';
+import { REGION_GROUPS, type Region } from '@/lib/regions';
 import { LOCALES, type TranslationKeys } from '@/lib/i18n';
 import LanguageOutlinedIcon from '@mui/icons-material/LanguageOutlined';
 import PublicIcon from '@mui/icons-material/Public';
+import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
 
 const THEME_OPTIONS: { mode: ThemeMode; icon: React.ReactElement; labelKey: TranslationKeys }[] = [
   { mode: 'light', icon: <LightModeOutlinedIcon />, labelKey: 'profile.theme_light' },
@@ -73,6 +78,7 @@ export default function ProfilePage() {
   const [nickname, setNickname] = useState('');
   const [friendCode, setFriendCode] = useState('');
   const [savingMeta, setSavingMeta] = useState(false);
+  const [regionExpanded, setRegionExpanded] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -89,6 +95,13 @@ export default function ProfilePage() {
     setSavingMeta(false);
     if (!error) {
       setEditingMeta(false);
+      // Auto-backfill empty holders records
+      if (nickname.trim() && friendCode.trim()) {
+        const backfillResult = await backfillHoldersMeta(nickname.trim(), friendCode.trim());
+        if (backfillResult.success && backfillResult.updated > 0) {
+          showMessage(t('wishlist.backfill_success', { count: backfillResult.updated }), 'success');
+        }
+      }
     } else {
       console.error('Failed to update meta:', error);
     }
@@ -108,6 +121,12 @@ export default function ProfilePage() {
   // 回報表單 State
   const [feedbackOpen, setFeedbackOpen] = useState(false);
 
+  // Wishlist state
+  const [wishlist, setWishlist] = useState<WishlistItem[]>([]);
+  const [loadingWishlist, setLoadingWishlist] = useState(false);
+  const [activeTab, setActiveTab] = useState<'owned' | 'wanted'>('owned');
+  const [wishlistProcessing, setWishlistProcessing] = useState<string | null>(null);
+
   const showMessage = (text: string, severity: 'error' | 'success' | 'info' = 'info') => {
     setSnackbarMsg({ text, severity });
     setOpenSnackbar(true);
@@ -119,6 +138,12 @@ export default function ProfilePage() {
     fetchUserPostcards().then((postcards) => {
       setMyCards(postcards);
       setLoadingCards(false);
+    });
+    // Also fetch wishlist
+    setLoadingWishlist(true);
+    fetchUserWishlist().then((items) => {
+      setWishlist(items);
+      setLoadingWishlist(false);
     });
   }, [session]);
 
@@ -158,6 +183,140 @@ export default function ProfilePage() {
     }
     setProcessingGuid(null);
   };
+
+  const renderSettingsBlock = () => (
+    <Paper
+      elevation={0}
+      sx={{
+        mt: !session ? 6 : 0,
+        mb: 3,
+        p: 2,
+        borderRadius: '24px',
+        bgcolor: 'background.paper',
+        border: 1,
+        borderColor: 'divider',
+        width: '100%',
+      }}
+    >
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1.5 }}>
+        <PublicIcon fontSize="small" color="action" />
+        <Typography variant="subtitle2" color="text.secondary">
+          {t('profile.region_title')}
+        </Typography>
+      </Box>
+      {REGION_GROUPS.map((group, gi) => {
+        const groupRegions = group.codes
+          .map(code => allRegions.find(r => r.code === code))
+          .filter((r): r is Region => !!r);
+        if (groupRegions.length === 0) return null;
+        return (
+          <Box key={gi} sx={{ mb: gi < REGION_GROUPS.length - 1 ? 1.5 : 0 }}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ fontWeight: 600, mb: 0.5, display: 'block', letterSpacing: '0.05em' }}
+            >
+              {t(group.labelKey as any)}
+            </Typography>
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 1 }}>
+              {groupRegions.map((r) => (
+                <Button
+                  key={r.code}
+                  variant={region === r.code ? 'contained' : 'outlined'}
+                  onClick={() => setRegion(r.code)}
+                  disabled={r.subRegions.length === 0 || r.disabled}
+                  sx={{
+                    borderRadius: 3,
+                    textTransform: 'none',
+                    whiteSpace: 'nowrap',
+                    minWidth: 0,
+                    fontSize: '0.8125rem',
+                    px: 1,
+                    ...(region === r.code && {
+                      bgcolor: 'primary.main',
+                      '&:hover': { bgcolor: 'primary.dark' },
+                    }),
+                  }}
+                  size="small"
+                >
+                  {t(r.nameKey as any)}
+                </Button>
+              ))}
+            </Box>
+          </Box>
+        );
+      })}
+
+      <Divider sx={{ my: 2 }} />
+
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1.5 }}>
+        <LanguageOutlinedIcon fontSize="small" color="action" />
+        <Typography variant="subtitle2" color="text.secondary">
+          {t('profile.language_title')}
+        </Typography>
+      </Box>
+      <Box sx={{ display: 'flex', gap: 1 }}>
+        {LOCALES.map((loc) => (
+          <Button
+            key={loc.code}
+            variant={locale === loc.code ? 'contained' : 'outlined'}
+            onClick={() => setLocale(loc.code)}
+            sx={{
+              flex: 1,
+              borderRadius: 3,
+              textTransform: 'none',
+              whiteSpace: 'nowrap',
+              minWidth: 0,
+              fontSize: { xs: '0.75rem', sm: '0.8125rem' },
+              px: { xs: 1, sm: 2 },
+              ...(locale === loc.code && {
+                bgcolor: 'primary.main',
+                '&:hover': { bgcolor: 'primary.dark' },
+              }),
+            }}
+            size="small"
+          >
+            {loc.label}
+          </Button>
+        ))}
+      </Box>
+
+      <Divider sx={{ my: 2 }} />
+
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1.5 }}>
+        <PaletteOutlinedIcon fontSize="small" color="action" />
+        <Typography variant="subtitle2" color="text.secondary">
+          {t('profile.theme_title')}
+        </Typography>
+      </Box>
+      <Box sx={{ display: 'flex', gap: 1 }}>
+        {THEME_OPTIONS.map((opt) => (
+          <Button
+            key={opt.mode}
+            variant={mode === opt.mode ? 'contained' : 'outlined'}
+            startIcon={opt.icon}
+            onClick={() => setMode(opt.mode)}
+            sx={{
+              flex: 1,
+              borderRadius: 3,
+              textTransform: 'none',
+              whiteSpace: 'nowrap',
+              minWidth: 0,
+              fontSize: { xs: '0.75rem', sm: '0.8125rem' },
+              px: { xs: 1, sm: 2 },
+              ...(mode === opt.mode && {
+                bgcolor: 'primary.main',
+                '&:hover': { bgcolor: 'primary.dark' },
+              }),
+            }}
+            size="small"
+          >
+            {t(opt.labelKey)}
+          </Button>
+        ))}
+      </Box>
+    </Paper>
+  );
 
   if (authLoading) {
     return (
@@ -243,86 +402,8 @@ export default function ProfilePage() {
           {t('profile.privacy_notice')}
         </Typography>
 
-        {/* Theme + Language Selector (accessible without login) */}
-        <Paper
-          elevation={0}
-          sx={{
-            mt: 6,
-            p: 2,
-            borderRadius: '24px',
-            bgcolor: 'background.paper',
-            border: 1,
-            borderColor: 'divider',
-            width: '100%',
-          }}
-        >
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1.5 }}>
-            <PaletteOutlinedIcon fontSize="small" color="action" />
-            <Typography variant="subtitle2" color="text.secondary">
-              {t('profile.theme_title')}
-            </Typography>
-          </Box>
-          <Box sx={{ display: 'flex', gap: 1 }}>
-            {THEME_OPTIONS.map((opt) => (
-              <Button
-                key={opt.mode}
-                variant={mode === opt.mode ? 'contained' : 'outlined'}
-                startIcon={opt.icon}
-                onClick={() => setMode(opt.mode)}
-                sx={{
-                  flex: 1,
-                  borderRadius: 3,
-                  textTransform: 'none',
-                  whiteSpace: 'nowrap',
-                  minWidth: 0,
-                  fontSize: { xs: '0.75rem', sm: '0.8125rem' },
-                  px: { xs: 1, sm: 2 },
-                  ...(mode === opt.mode && {
-                    bgcolor: 'primary.main',
-                    '&:hover': { bgcolor: 'primary.dark' },
-                  }),
-                }}
-                size="small"
-              >
-                {t(opt.labelKey)}
-              </Button>
-            ))}
-          </Box>
-
-          <Divider sx={{ my: 2 }} />
-
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1.5 }}>
-            <LanguageOutlinedIcon fontSize="small" color="action" />
-            <Typography variant="subtitle2" color="text.secondary">
-              {t('profile.language_title')}
-            </Typography>
-          </Box>
-          <Box sx={{ display: 'flex', gap: 1 }}>
-            {LOCALES.map((loc) => (
-              <Button
-                key={loc.code}
-                variant={locale === loc.code ? 'contained' : 'outlined'}
-                onClick={() => setLocale(loc.code)}
-                sx={{
-                  flex: 1,
-                  borderRadius: 3,
-                  textTransform: 'none',
-                  whiteSpace: 'nowrap',
-                  minWidth: 0,
-                  fontSize: { xs: '0.75rem', sm: '0.8125rem' },
-                  px: { xs: 1, sm: 2 },
-                  ...(locale === loc.code && {
-                    bgcolor: 'primary.main',
-                    '&:hover': { bgcolor: 'primary.dark' },
-                  }),
-                }}
-                size="small"
-              >
-                {loc.flag} {loc.label}
-              </Button>
-            ))}
-          </Box>
-        </Paper>
+        {/* Theme + Language + Region Selector (accessible without login) */}
+        {renderSettingsBlock()}
 
           {/* 意見回饋按鈕 */}
           <Button
@@ -341,7 +422,7 @@ export default function ProfilePage() {
               mt: 2, 
               display: 'block', 
               textAlign: 'center', 
-              color: 'text.disabled',
+              color: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.45)' : 'text.disabled',
               lineHeight: 1.5,
               fontSize: '0.7rem'
             }}
@@ -390,7 +471,7 @@ export default function ProfilePage() {
             overflow: 'visible',
           }}
         >
-          <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 2.5 }}>
+          <CardContent sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, p: 2.5 }}>
             <Avatar
               sx={{
                 width: 56,
@@ -398,6 +479,7 @@ export default function ProfilePage() {
                 bgcolor: 'primary.main',
                 fontSize: 24,
                 fontWeight: 700,
+                mt: 0.5,
               }}
             >
               {avatarLetter}
@@ -417,6 +499,14 @@ export default function ProfilePage() {
                       size="small"
                       color="primary"
                       variant="outlined"
+                      onClick={() => {
+                        const code = user?.user_metadata?.friendCode;
+                        if (code) {
+                          navigator.clipboard.writeText(code);
+                          showMessage(t('profile.copied_code'), 'success');
+                        }
+                      }}
+                      sx={{ cursor: user?.user_metadata?.friendCode ? 'pointer' : 'default' }}
                     />
                     <IconButton size="small" onClick={() => setEditingMeta(true)}>
                       <EditOutlinedIcon fontSize="small" />
@@ -452,13 +542,14 @@ export default function ProfilePage() {
                     </Button>
                     <Button
                       size="small"
-                      variant="outlined"
+                      variant="text"
                       onClick={() => {
                         setEditingMeta(false);
                         setNickname(user?.user_metadata?.nickname || '');
                         setFriendCode(user?.user_metadata?.friendCode || '');
                       }}
                       disabled={savingMeta}
+                      sx={{ color: 'text.secondary' }}
                     >
                       {t('profile.cancel')}
                     </Button>
@@ -475,131 +566,10 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
 
-        {/* Theme + Language Selector */}
-        <Paper
-          elevation={0}
-          sx={{
-            p: 2,
-            mb: 3,
-            borderRadius: '24px',
-            bgcolor: 'background.paper',
-            border: 1,
-            borderColor: 'divider',
-          }}
-        >
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1.5 }}>
-            <PaletteOutlinedIcon fontSize="small" color="action" />
-            <Typography variant="subtitle2" color="text.secondary">
-              {t('profile.theme_title')}
-            </Typography>
-          </Box>
-          <Box sx={{ display: 'flex', gap: 1 }}>
-            {THEME_OPTIONS.map((opt) => (
-              <Button
-                key={opt.mode}
-                variant={mode === opt.mode ? 'contained' : 'outlined'}
-                startIcon={opt.icon}
-                onClick={() => setMode(opt.mode)}
-                sx={{
-                  flex: 1,
-                  borderRadius: 3,
-                  textTransform: 'none',
-                  whiteSpace: 'nowrap',
-                  minWidth: 0,
-                  fontSize: { xs: '0.75rem', sm: '0.8125rem' },
-                  px: { xs: 1, sm: 2 },
-                  ...(mode === opt.mode && {
-                    bgcolor: 'primary.main',
-                    '&:hover': { bgcolor: 'primary.dark' },
-                  }),
-                }}
-                size="small"
-              >
-                {t(opt.labelKey)}
-              </Button>
-            ))}
-          </Box>
+        {/* Region + Language + Theme Selector */}
+        {renderSettingsBlock()}
 
-          <Divider sx={{ my: 2 }} />
-
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1.5 }}>
-            <LanguageOutlinedIcon fontSize="small" color="action" />
-            <Typography variant="subtitle2" color="text.secondary">
-              {t('profile.language_title')}
-            </Typography>
-          </Box>
-          <Box sx={{ display: 'flex', gap: 1 }}>
-            {LOCALES.map((loc) => (
-              <Button
-                key={loc.code}
-                variant={locale === loc.code ? 'contained' : 'outlined'}
-                onClick={() => setLocale(loc.code)}
-                sx={{
-                  flex: 1,
-                  borderRadius: 3,
-                  textTransform: 'none',
-                  whiteSpace: 'nowrap',
-                  minWidth: 0,
-                  fontSize: { xs: '0.75rem', sm: '0.8125rem' },
-                  px: { xs: 1, sm: 2 },
-                  ...(locale === loc.code && {
-                    bgcolor: 'primary.main',
-                    '&:hover': { bgcolor: 'primary.dark' },
-                  }),
-                }}
-                size="small"
-              >
-                {loc.flag} {loc.label}
-              </Button>
-            ))}
-          </Box>
-        </Paper>
-
-        {/* Region Selector */}
-        <Paper
-          elevation={0}
-          sx={{
-            p: 2,
-            mb: 3,
-            borderRadius: '24px',
-            bgcolor: 'background.paper',
-            border: 1,
-            borderColor: 'divider',
-          }}
-        >
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1.5 }}>
-            <PublicIcon fontSize="small" color="action" />
-            <Typography variant="subtitle2" color="text.secondary">
-              {t('profile.region_title')}
-            </Typography>
-          </Box>
-          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-            {allRegions.map((r) => (
-              <Button
-                key={r.code}
-                variant={region === r.code ? 'contained' : 'outlined'}
-                onClick={() => setRegion(r.code)}
-                disabled={r.subRegions.length === 0}
-                sx={{
-                  flex: 1,
-                  borderRadius: 3,
-                  textTransform: 'none',
-                  whiteSpace: 'nowrap',
-                  minWidth: 0,
-                  fontSize: { xs: '0.75rem', sm: '0.8125rem' },
-                  px: { xs: 1, sm: 2 },
-                  ...(region === r.code && {
-                    bgcolor: 'primary.main',
-                    '&:hover': { bgcolor: 'primary.dark' },
-                  }),
-                }}
-                size="small"
-              >
-                {r.flag} {t(r.nameKey as any)}
-              </Button>
-            ))}
-          </Box>
-        </Paper>        {/* My Cards Section */}
+        {/* My Cards Section */}
         <Paper
           elevation={0}
           sx={{
@@ -618,15 +588,42 @@ export default function ProfilePage() {
               </Typography>
             </Box>
             <Chip
-              label={t('profile.cards_listed', { active: myCards.filter((c) => c.is_active).length, total: myCards.length })}
+              label={activeTab === 'owned' 
+                ? t('profile.cards_listed', { active: myCards.filter((c) => c.is_active).length, total: myCards.length })
+                : `${wishlist.length}`
+              }
               size="small"
-              color="primary"
-              variant="outlined"
+              sx={{
+                bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(168, 213, 176, 0.15)' : 'rgba(74, 124, 89, 0.1)',
+                color: 'primary.main',
+                fontWeight: 600,
+                border: 'none',
+              }}
+            />
+          </Box>
+
+          {/* Tabs */}
+          <Box sx={{ display: 'flex', gap: 1, px: 2, pb: 1.5 }}>
+            <Chip
+              label={t('wishlist.tab_owned')}
+              onClick={() => setActiveTab('owned')}
+              color={activeTab === 'owned' ? 'primary' : 'default'}
+              variant={activeTab === 'owned' ? 'filled' : 'outlined'}
+              sx={{ fontWeight: activeTab === 'owned' ? 700 : 400 }}
+            />
+            <Chip
+              label={t('wishlist.tab_wanted')}
+              onClick={() => setActiveTab('wanted')}
+              color={activeTab === 'wanted' ? 'primary' : 'default'}
+              variant={activeTab === 'wanted' ? 'filled' : 'outlined'}
+              sx={{ fontWeight: activeTab === 'wanted' ? 700 : 400 }}
             />
           </Box>
 
           <Divider />
 
+          {activeTab === 'owned' && (
+          <>
           <Alert severity="info" sx={{ mx: 2, mt: 1.5, borderRadius: 2 }}>
             {t('profile.toggle_hint')}
           </Alert>
@@ -670,6 +667,7 @@ export default function ProfilePage() {
                           edge="end"
                           size="small"
                           color="error"
+                          aria-label={t('profile.delete')}
                           onClick={() => confirmDelete(card.guid)}
                           disabled={processingGuid === card.guid}
                         >
@@ -685,9 +683,9 @@ export default function ProfilePage() {
                     <ListItemAvatar>
                       <Avatar
                         variant="rounded"
-                        src={card.image_url}
+                        src={thumbnailUrl(card.image_url)}
                         alt={card.name}
-                        sx={{ width: 48, height: 48, borderRadius: 2, cursor: 'pointer' }}
+                        sx={{ width: 56, height: 56, borderRadius: 2, cursor: 'pointer', mr: 1 }}
                         onClick={() => setSelectedCard(card)}
                       />
                     </ListItemAvatar>
@@ -722,6 +720,125 @@ export default function ProfilePage() {
                 </React.Fragment>
               ))}
             </List>
+          )}
+          </> /* end owned tab */
+          )}
+
+          {/* Wanted Tab */}
+          {activeTab === 'wanted' && (
+            <>
+              {loadingWishlist ? (
+                <Box sx={{ display: 'flex', justifyContent: 'center', py: 5 }}>
+                  <CircularProgress />
+                </Box>
+              ) : wishlist.length === 0 ? (
+                <Box sx={{ py: 6, textAlign: 'center' }}>
+                  <Typography variant="body2" color="text.secondary">
+                    {t('wishlist.no_items')}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+                    {t('wishlist.no_items_hint')}
+                  </Typography>
+                </Box>
+              ) : (
+                <List sx={{ p: 0 }}>
+                  {wishlist.map((item, idx) => (
+                    <React.Fragment key={item.postcard_guid}>
+                      <ListItem
+                        className="animate-fade-in-up"
+                        sx={{
+                          py: 1.5,
+                          px: 2,
+                          animationDelay: `${idx * 50}ms`,
+                          animationFillMode: 'backwards',
+                        }}
+                        secondaryAction={
+                          <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                            <Switch
+                              checked={item.is_public}
+                              disabled={wishlistProcessing === item.postcard_guid}
+                              onChange={async () => {
+                                setWishlistProcessing(item.postcard_guid);
+                                const res = await toggleWishlistPublic(item.postcard_guid, !item.is_public);
+                                if (res.success) {
+                                  setWishlist(prev => prev.map(w => w.postcard_guid === item.postcard_guid ? { ...w, is_public: !item.is_public } : w));
+                                }
+                                setWishlistProcessing(null);
+                              }}
+                              color="primary"
+                            />
+                            <IconButton
+                              size="small"
+                              color="error"
+                              disabled={wishlistProcessing === item.postcard_guid}
+                              onClick={async () => {
+                                setWishlistProcessing(item.postcard_guid);
+                                const res = await removeFromWishlist(item.postcard_guid);
+                                if (res.success) {
+                                  setWishlist(prev => prev.filter(w => w.postcard_guid !== item.postcard_guid));
+                                  showMessage(t('wishlist.removed'), 'success');
+                                } else {
+                                  showMessage(t('wishlist.remove_failed'), 'error');
+                                }
+                                setWishlistProcessing(null);
+                              }}
+                            >
+                              {wishlistProcessing === item.postcard_guid ? (
+                                <CircularProgress size={20} color="inherit" />
+                              ) : (
+                                <DeleteOutlineIcon fontSize="small" />
+                              )}
+                            </IconButton>
+                          </Box>
+                        }
+                      >
+                        <ListItemAvatar>
+                          <Avatar
+                            variant="rounded"
+                            src={thumbnailUrl(item.image_url)}
+                            alt={item.name}
+                            sx={{ width: 56, height: 56, borderRadius: 2, cursor: 'pointer', mr: 1 }}
+                            onClick={() => setSelectedCard({ guid: item.guid, name: item.name, lat: item.lat, lng: item.lng, image_url: item.image_url, tags: item.tags } as Postcard)}
+                          />
+                        </ListItemAvatar>
+                        <ListItemText
+                          primary={
+                            <Typography
+                              variant="body2"
+                              fontWeight={600}
+                              noWrap
+                              sx={{ cursor: 'pointer', '&:hover': { color: 'primary.main' } }}
+                              onClick={() => setSelectedCard({ guid: item.guid, name: item.name, lat: item.lat, lng: item.lng, image_url: item.image_url, tags: item.tags } as Postcard)}
+                            >
+                              {item.name}
+                            </Typography>
+                          }
+                          secondary={
+                            <Box sx={{ display: 'flex', gap: 0.5, mt: 0.5, flexWrap: 'wrap', alignItems: 'center' }}>
+                              <Chip
+                                label={item.is_public ? t('wishlist.public') : t('wishlist.private')}
+                                size="small"
+                                sx={{ height: 20, fontSize: '0.6rem' }}
+                              />
+                              {item.tags?.slice(0, 2).map((tag: string) => (
+                                <Chip
+                                  key={tag}
+                                  label={tag}
+                                  size="small"
+                                  sx={{ height: 18, fontSize: '0.6rem' }}
+                                />
+                              ))}
+                            </Box>
+                          }
+                          secondaryTypographyProps={{ component: 'div' }}
+                        />
+                      </ListItem>
+                      {idx < wishlist.length - 1 && <Divider variant="inset" />}
+                    </React.Fragment>
+                  ))}
+                </List>
+              )}
+            </>
           )}
         </Paper>
 
@@ -793,7 +910,7 @@ export default function ProfilePage() {
             display: 'block', 
             mt: 6, 
             textAlign: 'center',
-            color: 'text.disabled',
+            color: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.45)' : 'text.disabled',
             lineHeight: 1.5
           }}
         >

@@ -11,6 +11,12 @@ export interface SubRegion {
   maxLat: number;
   minLng: number;
   maxLng: number;
+  // 可選：精確的地理中心座標，用於重疊區域的距離判定（若未設定則用 bbox 中心）
+  center?: [number, number]; // [lat, lng]
+  // 可選的進階邊界判斷，用於處理 BBOX 嚴重重疊的地區（例如高雄和屏東）
+  customBoundsCheck?: (lat: number, lng: number) => boolean;
+  // 用於資料庫撈取的專用 BBOX（若為了避開空間索引造成的極端聚集效應，可提供更縮限的查詢框）
+  fetchBox?: { minLat: number; maxLat: number; minLng: number; maxLng: number };
 }
 
 export interface Region {
@@ -19,6 +25,7 @@ export interface Region {
   flag: string;
   center: [number, number]; // [lat, lng]
   subRegions: SubRegion[];
+  disabled?: boolean;
 }
 
 // ===================== 台灣 =====================
@@ -37,8 +44,27 @@ const TAIWAN_SUB_REGIONS: SubRegion[] = [
   { name: '嘉義市', nameKey: 'subregion.tw.chiayi_city', minLat: 23.440, maxLat: 23.500, minLng: 120.400, maxLng: 120.470 },
   { name: '嘉義縣', nameKey: 'subregion.tw.chiayi_county', minLat: 23.250, maxLat: 23.600, minLng: 120.200, maxLng: 120.800 },
   { name: '台南市', nameKey: 'subregion.tw.tainan', minLat: 22.880, maxLat: 23.400, minLng: 120.100, maxLng: 120.620 },
-  { name: '高雄市', nameKey: 'subregion.tw.kaohsiung', minLat: 22.470, maxLat: 23.200, minLng: 120.200, maxLng: 120.860 },
-  { name: '屏東縣', nameKey: 'subregion.tw.pingtung', minLat: 21.870, maxLat: 22.680, minLng: 120.360, maxLng: 120.900 },
+  {
+    name: '高雄市', nameKey: 'subregion.tw.kaohsiung', minLat: 22.470, maxLat: 23.470, minLng: 120.170, maxLng: 120.900,
+    fetchBox: { minLat: 22.560, maxLat: 22.800, minLng: 120.250, maxLng: 120.420 }, // 聚焦高雄市區，避開高屏交界導致的索引偏移 (林園聚集效應)
+    customBoundsCheck: (lat, lng) => {
+      // 若在屏東縣以南（小琉球、恆春等）絕對不是高雄
+      if (lat < 22.45) return false;
+      // 以高屏溪作為粗略劃分: 西半部多屬高雄，東側山區(茂林/桃源)緯度偏高
+      // 大致上：東經120.48以東，且緯度低於22.8的，主要是屏東（除了局部的山區交界以外）
+      if (lng > 120.48 && lat < 22.80) return false;
+      return true;
+    }
+  },
+  {
+    name: '屏東縣', nameKey: 'subregion.tw.pingtung', minLat: 21.870, maxLat: 22.880, minLng: 120.360, maxLng: 120.900,
+    fetchBox: { minLat: 22.350, maxLat: 22.750, minLng: 120.440, maxLng: 120.600 }, // 聚焦屏東市與潮州等人口密集區，避開高雄交界
+    customBoundsCheck: (lat, lng) => {
+      // 以高屏溪作為粗略劃分: 若在 120.43 以西，且緯度高於 22.45（如林園、大寮），多為高雄
+      if (lng < 120.43 && lat > 22.45) return false;
+      return true;
+    }
+  },
   { name: '宜蘭縣', nameKey: 'subregion.tw.yilan', minLat: 24.290, maxLat: 24.840, minLng: 121.450, maxLng: 121.850 },
   { name: '花蓮縣', nameKey: 'subregion.tw.hualien', minLat: 23.300, maxLat: 24.360, minLng: 121.210, maxLng: 121.660 },
   { name: '台東縣', nameKey: 'subregion.tw.taitung', minLat: 22.300, maxLat: 23.470, minLng: 120.700, maxLng: 121.550 },
@@ -106,6 +132,140 @@ const JAPAN_SUB_REGIONS: SubRegion[] = [
   { name: '沖縄県', nameKey: 'subregion.jp.okinawa', minLat: 24.04, maxLat: 27.89, minLng: 122.93, maxLng: 131.33 },
 ];
 
+// ===================== 香港與澳門 =====================
+const HK_SUB_REGIONS: SubRegion[] = [
+  { name: '香港島', nameKey: 'subregion.hk.hki', minLat: 22.20, maxLat: 22.30, minLng: 114.11, maxLng: 114.26 },
+  { name: '九龍', nameKey: 'subregion.hk.kowloon', minLat: 22.30, maxLat: 22.35, minLng: 114.12, maxLng: 114.23 },
+  { name: '新界', nameKey: 'subregion.hk.nt', minLat: 22.15, maxLat: 22.56, minLng: 113.80, maxLng: 114.45 },
+  { name: '澳門', nameKey: 'subregion.hk.macau', minLat: 22.10, maxLat: 22.25, minLng: 113.52, maxLng: 113.60 },
+];
+
+// ===================== 馬來西亞 =====================
+const MALAYSIA_SUB_REGIONS: SubRegion[] = [
+  { name: 'Kuala Lumpur', nameKey: 'subregion.my.kuala_lumpur', center: [3.139, 101.687], minLat: 3.0334, maxLat: 3.2446, minLng: 101.6151, maxLng: 101.7585 },
+  { name: 'Selangor', nameKey: 'subregion.my.selangor', center: [3.200, 101.500], minLat: 2.4046, maxLat: 3.8704, minLng: 100.3875, maxLng: 101.9698 },
+  { name: 'Putrajaya', nameKey: 'subregion.my.putrajaya', center: [2.930, 101.696], minLat: 2.8768, maxLat: 2.9831, minLng: 101.6598, maxLng: 101.7327 },
+  { name: 'Johor', nameKey: 'subregion.my.johor', center: [1.800, 103.400], minLat: 1.1957, maxLat: 2.8346, minLng: 102.3475, maxLng: 104.7512 },
+  { name: 'Penang', nameKey: 'subregion.my.penang', center: [5.354, 100.363], minLat: 5.1220, maxLat: 5.5857, minLng: 100.1750, maxLng: 100.5503 },
+  { name: 'Perak', nameKey: 'subregion.my.perak', center: [4.590, 101.090], minLat: 3.6675, maxLat: 5.9344, minLng: 100.3613, maxLng: 101.7533 },
+  { name: 'Melaka', nameKey: 'subregion.my.malacca', center: [2.190, 102.250], minLat: 1.8395, maxLat: 2.4990, minLng: 101.8328, maxLng: 102.5944 },
+  { name: 'Negeri Sembilan', nameKey: 'subregion.my.negeri_sembilan', center: [2.730, 102.050], minLat: 2.2133, maxLat: 3.2903, minLng: 101.5801, maxLng: 102.7011 },
+  {
+    name: 'Pahang', nameKey: 'subregion.my.pahang',
+    center: [3.810, 103.330], // 關丹 (Kuantan) 附近 — 真正的彭亨州中心，遠離 NS 重疊區
+    minLat: 2.4583, maxLat: 4.7811, minLng: 101.3316, maxLng: 104.2233,
+    fetchBox: { minLat: 3.00, maxLat: 4.50, minLng: 101.50, maxLng: 103.80 }, // 聚焦彭亨核心區，避開 NS 重疊帶
+  },
+  { name: 'Kedah', nameKey: 'subregion.my.kedah', center: [6.120, 100.370], minLat: 5.0763, maxLat: 6.5451, minLng: 99.6405, maxLng: 101.1279 },
+  { name: 'Kelantan', nameKey: 'subregion.my.kelantan', center: [5.310, 102.140], minLat: 4.5463, maxLat: 6.2473, minLng: 101.3329, maxLng: 102.6665 },
+  { name: 'Terengganu', nameKey: 'subregion.my.terengganu', center: [5.310, 103.130], minLat: 3.8812, maxLat: 5.9641, minLng: 102.3785, maxLng: 103.6906 },
+  { name: 'Perlis', nameKey: 'subregion.my.perlis', center: [6.440, 100.200], minLat: 6.2533, maxLat: 6.7261, minLng: 100.1204, maxLng: 100.3707 },
+  { name: 'Sabah', nameKey: 'subregion.my.sabah', center: [5.980, 116.070], minLat: 3.9027, maxLat: 8.3801, minLng: 113.5902, maxLng: 119.4700 },
+  { name: 'Sarawak', nameKey: 'subregion.my.sarawak', center: [2.500, 111.500], minLat: 0.8538, maxLat: 5.1083, minLng: 109.5380, maxLng: 115.6780 },
+  { name: 'Labuan', nameKey: 'subregion.my.labuan', center: [5.280, 115.240], minLat: 5.1367, maxLat: 5.4417, minLng: 115.0683, maxLng: 115.3333 },
+];
+
+// ===================== 新加坡 =====================
+const SINGAPORE_SUB_REGIONS: SubRegion[] = [
+  { name: 'Central', nameKey: 'subregion.sg.central', minLat: 1.25, maxLat: 1.35, minLng: 103.78, maxLng: 103.90 },
+  { name: 'East', nameKey: 'subregion.sg.east', minLat: 1.30, maxLat: 1.40, minLng: 103.90, maxLng: 104.05 },
+  { name: 'North', nameKey: 'subregion.sg.north', minLat: 1.40, maxLat: 1.48, minLng: 103.72, maxLng: 103.88 },
+  { name: 'North-East', nameKey: 'subregion.sg.northeast', minLat: 1.33, maxLat: 1.43, minLng: 103.83, maxLng: 103.95 },
+  { name: 'West', nameKey: 'subregion.sg.west', minLat: 1.20, maxLat: 1.42, minLng: 103.60, maxLng: 103.78 },
+];
+
+// ===================== 韓國 =====================
+const KOREA_SUB_REGIONS: SubRegion[] = [
+  { name: '서울특별시', nameKey: 'subregion.kr.seoul', minLat: 37.4133, maxLat: 37.7151, minLng: 126.7341, maxLng: 127.1839 },
+  { name: '부산광역시', nameKey: 'subregion.kr.busan', minLat: 34.8799, maxLat: 35.3895, minLng: 128.7460, maxLng: 129.3140 },
+  { name: '대구광역시', nameKey: 'subregion.kr.daegu', minLat: 35.7983, maxLat: 36.0532, minLng: 128.4017, maxLng: 128.7614 },
+  { name: '인천광역시', nameKey: 'subregion.kr.incheon', minLat: 37.0565, maxLat: 37.7596, minLng: 124.6273, maxLng: 126.7807 },
+  { name: '광주광역시', nameKey: 'subregion.kr.gwangju', minLat: 35.0960, maxLat: 35.2445, minLng: 126.7559, maxLng: 126.9753 },
+  { name: '대전광역시', nameKey: 'subregion.kr.daejeon', minLat: 36.2013, maxLat: 36.4880, minLng: 127.2474, maxLng: 127.5586 },
+  { name: '울산광역시', nameKey: 'subregion.kr.ulsan', minLat: 35.3667, maxLat: 35.7125, minLng: 128.9095, maxLng: 129.3617 },
+  { name: '세종특별자치시', nameKey: 'subregion.kr.sejong', minLat: 36.4359, maxLat: 36.6862, minLng: 126.8489, maxLng: 127.0945 },
+  { name: '경기도', nameKey: 'subregion.kr.gyeonggi', minLat: 36.8942, maxLat: 38.2849, minLng: 126.3867, maxLng: 127.6513 },
+  { name: '강원특별자치도', nameKey: 'subregion.kr.gangwon', minLat: 37.0318, maxLat: 38.6133, minLng: 127.0506, maxLng: 129.3547 },
+  { name: '충청북도', nameKey: 'subregion.kr.chungbuk', minLat: 36.0091, maxLat: 37.1445, minLng: 127.2863, maxLng: 128.6495 },
+  { name: '충청남도', nameKey: 'subregion.kr.chungnam', minLat: 35.9730, maxLat: 37.0369, minLng: 125.9717, maxLng: 127.3236 },
+  { name: '전북특별자치도', nameKey: 'subregion.kr.jeonbuk', minLat: 35.2900, maxLat: 36.1321, minLng: 126.3510, maxLng: 127.8901 },
+  { name: '전라남도', nameKey: 'subregion.kr.jeonnam', minLat: 33.9583, maxLat: 35.5064, minLng: 125.0533, maxLng: 127.9217 },
+  { name: '경상북도', nameKey: 'subregion.kr.gyeongbuk', minLat: 35.5750, maxLat: 37.0700, minLng: 128.0200, maxLng: 131.8700 },
+  { name: '경상남도', nameKey: 'subregion.kr.gyeongnam', minLat: 34.5733, maxLat: 35.9056, minLng: 127.5569, maxLng: 129.2260 },
+  { name: '제주특별자치도', nameKey: 'subregion.kr.jeju', minLat: 33.1060, maxLat: 33.5699, minLng: 126.1498, maxLng: 126.9780 },
+];
+
+// ===================== 泰國 =====================
+const THAILAND_SUB_REGIONS: SubRegion[] = [
+  { name: 'กรุงเทพมหานคร', nameKey: 'subregion.th.bangkok', minLat: 13.49, maxLat: 13.96, minLng: 100.33, maxLng: 100.94 },
+  { name: 'ภาคกลาง', nameKey: 'subregion.th.central', minLat: 13.5, maxLat: 16.5, minLng: 99.0, maxLng: 101.5 },
+  { name: 'ภาคเหนือ', nameKey: 'subregion.th.north', minLat: 16.5, maxLat: 20.5, minLng: 97.3, maxLng: 101.5 },
+  { name: 'ภาคตะวันออกเฉียงเหนือ', nameKey: 'subregion.th.northeast', minLat: 14.0, maxLat: 18.5, minLng: 101.5, maxLng: 105.7 },
+  { name: 'ภาคตะวันออก', nameKey: 'subregion.th.east', minLat: 12.0, maxLat: 14.5, minLng: 100.8, maxLng: 102.9 },
+  { name: 'ภาคตะวันตก', nameKey: 'subregion.th.west', minLat: 13.0, maxLat: 16.5, minLng: 98.0, maxLng: 100.0 },
+  { name: 'ภาคใต้', nameKey: 'subregion.th.south', minLat: 5.5, maxLat: 12.0, minLng: 98.0, maxLng: 102.5 },
+];
+// ===================== 越南 =====================
+const VIETNAM_SUB_REGIONS: SubRegion[] = [
+  { name: 'Hà Nội', nameKey: 'subregion.vn.hanoi', minLat: 20.56, maxLat: 21.39, minLng: 105.28, maxLng: 106.02 },
+  { name: 'Miền Bắc', nameKey: 'subregion.vn.north', minLat: 18.0, maxLat: 23.4, minLng: 102.1, maxLng: 108.0 },
+  { name: 'Miền Trung', nameKey: 'subregion.vn.central', minLat: 12.0, maxLat: 18.0, minLng: 105.5, maxLng: 109.5 },
+  { name: 'Tây Nguyên', nameKey: 'subregion.vn.highlands', minLat: 11.0, maxLat: 15.5, minLng: 107.0, maxLng: 109.2 },
+  { name: 'Thành phố Hồ Chí Minh', nameKey: 'subregion.vn.hcmc', minLat: 10.35, maxLat: 11.16, minLng: 106.35, maxLng: 107.03 },
+  { name: 'Miền Nam', nameKey: 'subregion.vn.south', minLat: 8.4, maxLat: 12.0, minLng: 104.4, maxLng: 107.5 },
+];
+
+// ===================== 埃及 =====================
+const EGYPT_SUB_REGIONS: SubRegion[] = [
+  { name: 'القاهرة الكبرى', nameKey: 'subregion.eg.cairo', minLat: 29.75, maxLat: 30.35, minLng: 31.05, maxLng: 31.65 },
+  { name: 'الدلتا', nameKey: 'subregion.eg.delta', minLat: 30.35, maxLat: 31.60, minLng: 29.80, maxLng: 32.30 },
+  { name: 'الإسكندرية', nameKey: 'subregion.eg.alexandria', minLat: 31.05, maxLat: 31.35, minLng: 29.75, maxLng: 30.10 },
+  { name: 'صعيد مصر', nameKey: 'subregion.eg.upper', minLat: 24.00, maxLat: 29.75, minLng: 30.50, maxLng: 33.00 },
+  { name: 'قناة السويس', nameKey: 'subregion.eg.suez', minLat: 29.85, maxLat: 31.30, minLng: 32.15, maxLng: 32.60 },
+  { name: 'سيناء', nameKey: 'subregion.eg.sinai', minLat: 27.70, maxLat: 31.30, minLng: 32.30, maxLng: 34.90 },
+  { name: 'الصحراء الغربية', nameKey: 'subregion.eg.western_desert', minLat: 22.00, maxLat: 31.50, minLng: 25.00, maxLng: 30.50 },
+];
+
+// ===================== 希臘 =====================
+const GREECE_SUB_REGIONS: SubRegion[] = [
+  { name: 'Attica', nameKey: 'subregion.gr.attica', minLat: 35.82, maxLat: 38.34, minLng: 22.89, maxLng: 24.11 },
+  { name: 'Thessaly & Central Greece', nameKey: 'subregion.gr.thessaly', minLat: 37.93, maxLat: 40.19, minLng: 21.12, maxLng: 24.69 },
+  { name: 'Macedonia & Thrace', nameKey: 'subregion.gr.macedonia', minLat: 39.91, maxLat: 41.75, minLng: 21.70, maxLng: 26.64 },
+  { name: 'Epirus & Western Macedonia', nameKey: 'subregion.gr.epirus', minLat: 38.94, maxLat: 40.95, minLng: 20.01, maxLng: 22.19 },
+  { name: 'Peloponnese & Western Greece', nameKey: 'subregion.gr.peloponnese', minLat: 36.39, maxLat: 39.90, minLng: 19.37, maxLng: 23.45 },
+  { name: 'Aegean Islands', nameKey: 'subregion.gr.aegean', minLat: 35.34, maxLat: 40.04, minLng: 24.10, maxLng: 29.65 },
+  { name: 'Crete', nameKey: 'subregion.gr.crete', minLat: 34.80, maxLat: 35.70, minLng: 23.47, maxLng: 26.35 },
+  { name: 'Mount Athos', nameKey: 'subregion.gr.athos', minLat: 40.11, maxLat: 40.45, minLng: 23.99, maxLng: 24.40 },
+];
+
+// ===================== 冰島 =====================
+const ICELAND_SUB_REGIONS: SubRegion[] = [
+  { name: 'Höfuðborgarsvæði', nameKey: 'subregion.is.capital', minLat: 63.83, maxLat: 64.38, minLng: -22.13, maxLng: -21.16 },
+  { name: 'Suðurnes', nameKey: 'subregion.is.sudurnes', minLat: 63.80, maxLat: 64.08, minLng: -22.76, maxLng: -21.70 },
+  { name: 'Suðurland', nameKey: 'subregion.is.south', minLat: 63.39, maxLat: 64.88, minLng: -21.91, maxLng: -17.26 },
+  { name: 'Vesturland', nameKey: 'subregion.is.west', minLat: 64.30, maxLat: 65.51, minLng: -24.05, maxLng: -19.78 },
+  { name: 'Vestfirðir', nameKey: 'subregion.is.westfjords', minLat: 64.96, maxLat: 66.47, minLng: -24.53, maxLng: -20.98 },
+  { name: 'Norðurlandvestra', nameKey: 'subregion.is.northwest', minLat: 64.78, maxLat: 66.16, minLng: -21.11, maxLng: -18.28 },
+  { name: 'Norðurlandeystra', nameKey: 'subregion.is.northeast', minLat: 64.41, maxLat: 66.56, minLng: -19.04, maxLng: -14.53 },
+  { name: 'Austurland', nameKey: 'subregion.is.east', minLat: 63.10, maxLat: 66.18, minLng: -17.37, maxLng: -12.05 },
+];
+
+// ===================== 巴西 =====================
+export const BRAZIL_SUB_REGIONS: SubRegion[] = [
+  { name: '聖保羅州', nameKey: 'subregion.br.sao_paulo', minLat: -25.5, maxLat: -19.5, minLng: -53.5, maxLng: -44.0 },
+  { name: '里約熱內盧州', nameKey: 'subregion.br.rio_de_janeiro', minLat: -23.5, maxLat: -20.5, minLng: -45.0, maxLng: -40.5 },
+  { name: '巴拉那州', nameKey: 'subregion.br.parana', minLat: -26.8, maxLat: -22.5, minLng: -54.7, maxLng: -48.0 },
+];
+
+// ===================== 英國 =====================
+export const UK_SUB_REGIONS: SubRegion[] = [
+  { name: 'London', nameKey: 'subregion.gb.london', minLat: 51.3, maxLat: 51.7, minLng: -0.5, maxLng: 0.3 },
+  { name: 'England', nameKey: 'subregion.gb.england', minLat: 49.9, maxLat: 55.8, minLng: -5.7, maxLng: 1.8 },
+  { name: 'Scotland', nameKey: 'subregion.gb.scotland', minLat: 54.6, maxLat: 60.9, minLng: -8.6, maxLng: -0.7 },
+  { name: 'Wales', nameKey: 'subregion.gb.wales', minLat: 51.3, maxLat: 53.4, minLng: -5.4, maxLng: -2.6 },
+  { name: 'Northern Ireland', nameKey: 'subregion.gb.northern_ireland', minLat: 54.0, maxLat: 55.3, minLng: -8.2, maxLng: -5.4 },
+];
+
 // ===================== 所有區域 =====================
 export const ALL_REGIONS: Region[] = [
   {
@@ -127,43 +287,141 @@ export const ALL_REGIONS: Region[] = [
     nameKey: 'region.HK',
     flag: '🇭🇰',
     center: [22.3, 114.17],
-    subRegions: [], // 預留
+    subRegions: HK_SUB_REGIONS,
   },
   {
     code: 'KR',
     nameKey: 'region.KR',
     flag: '🇰🇷',
     center: [37.55, 126.99],
-    subRegions: [], // 預留
+    subRegions: KOREA_SUB_REGIONS,
   },
+  {
+    code: 'MY',
+    nameKey: 'region.MY',
+    flag: '🇲🇾',
+    center: [4.21, 101.97],
+    subRegions: MALAYSIA_SUB_REGIONS,
+  },
+  {
+    code: 'SG',
+    nameKey: 'region.SG',
+    flag: '🇸🇬',
+    center: [1.3521, 103.8198],
+    subRegions: SINGAPORE_SUB_REGIONS,
+  },
+  {
+    code: 'TH',
+    nameKey: 'region.TH',
+    flag: '🇹🇭',
+    center: [13.7563, 100.5018],
+    subRegions: THAILAND_SUB_REGIONS,
+  },
+  {
+    code: 'VN',
+    nameKey: 'region.VN',
+    flag: '🇻🇳',
+    center: [14.0583, 108.2772],
+    subRegions: VIETNAM_SUB_REGIONS,
+  },
+  {
+    code: 'EG',
+    nameKey: 'region.EG',
+    flag: '🇪🇬',
+    center: [26.8206, 30.8025],
+    subRegions: EGYPT_SUB_REGIONS,
+  },
+  {
+    code: 'GR',
+    nameKey: 'region.GR',
+    flag: '🇬🇷',
+    center: [39.0742, 21.8243],
+    subRegions: GREECE_SUB_REGIONS,
+  },
+  {
+    code: 'IS',
+    nameKey: 'region.IS',
+    flag: '🇮🇸',
+    center: [64.9631, -19.0208],
+    subRegions: ICELAND_SUB_REGIONS,
+  },
+  {
+    code: 'BR',
+    nameKey: 'region.BR',
+    flag: '🇧🇷',
+    center: [-14.235, -51.925],
+    subRegions: BRAZIL_SUB_REGIONS,
+  },
+  {
+    code: 'GB',
+    nameKey: 'region.GB',
+    flag: '🇬🇧',
+    center: [55.3781, -3.4360],
+    subRegions: UK_SUB_REGIONS,
+  },
+];
+
+/**
+ * 地區分組：用於 UI 呈現
+ */
+export interface RegionGroup {
+  labelKey: string;  // i18n key
+  codes: string[];   // region codes in this group
+}
+
+export const REGION_GROUPS: RegionGroup[] = [
+  { labelKey: 'region_group.east_asia', codes: ['TW', 'JP', 'HK', 'KR'] },
+  { labelKey: 'region_group.southeast_asia', codes: ['MY', 'SG', 'TH', 'VN'] },
+  { labelKey: 'region_group.middle_east_africa', codes: ['EG'] },
+  { labelKey: 'region_group.europe', codes: ['GB', 'GR', 'IS'] },
+  { labelKey: 'region_group.americas', codes: ['BR'] },
 ];
 
 export function getSubRegionFromCoords(regionCode: string, lat: number, lng: number): string {
   const region = ALL_REGIONS.find(r => r.code === regionCode);
   if (!region || region.subRegions.length === 0) return '其他';
 
-  // 1. 優先嘗試檢查是否落在精確的 Bounding Box 內（面積小的優先）
-  const prioritized = [...region.subRegions].sort((a, b) => {
-    const areaA = (a.maxLat - a.minLat) * (a.maxLng - a.minLng);
-    const areaB = (b.maxLat - b.minLat) * (b.maxLng - b.minLng);
-    return areaA - areaB;
-  });
+  // 取得子區域的代表中心點（優先使用明確設定的 center，否則用 bbox 中心）
+  const getCenter = (sr: SubRegion): [number, number] => {
+    if (sr.center) return sr.center;
+    return [(sr.minLat + sr.maxLat) / 2, (sr.minLng + sr.maxLng) / 2];
+  };
 
-  for (const sr of prioritized) {
+  // 收集所有 bbox 命中的子區域
+  const matches: SubRegion[] = [];
+  for (const sr of region.subRegions) {
     if (lat >= sr.minLat && lat <= sr.maxLat && lng >= sr.minLng && lng <= sr.maxLng) {
-      return sr.name;
+      // 如果有自定義邊界檢查，且該檢查拒絕了這個座標，就跳過
+      if (sr.customBoundsCheck && !sr.customBoundsCheck(lat, lng)) continue;
+      matches.push(sr);
     }
   }
 
-  // 2. 如果沒有落在任何精確 Bounding Box 內（通常是不規則的邊界造成的缺漏），
-  // 則 fallback 強制歸類給「中心點距離最近」的縣市。
+  // 如果只有一個命中，直接回傳
+  if (matches.length === 1) return matches[0].name;
+
+  // 如果有多個命中（bbox 重疊），用「距離代表中心點最近」決定歸屬
+  if (matches.length > 1) {
+    let minDist = Infinity;
+    let best = matches[0].name;
+    for (const sr of matches) {
+      const [cLat, cLng] = getCenter(sr);
+      const dist = haversineMeters(lat, lng, cLat, cLng);
+      if (dist < minDist) {
+        minDist = dist;
+        best = sr.name;
+      }
+    }
+    return best;
+  }
+
+  // 沒有任何 bbox 命中 → fallback：歸類給中心點距離最近的子區域
   let minDist = Infinity;
   let nearestSubRegion = '其他';
 
   for (const sr of region.subRegions) {
-    const centerLat = (sr.minLat + sr.maxLat) / 2;
-    const centerLng = (sr.minLng + sr.maxLng) / 2;
-    const dist = haversineMeters(lat, lng, centerLat, centerLng);
+    const [cLat, cLng] = getCenter(sr);
+    const dist = haversineMeters(lat, lng, cLat, cLng);
     if (dist < minDist) {
       minDist = dist;
       nearestSubRegion = sr.name;
@@ -187,6 +445,14 @@ export function getSubRegionBoundingBox(regionCode: string, name: string): SubRe
 export function getSubRegionNames(regionCode: string): string[] {
   const region = ALL_REGIONS.find(r => r.code === regionCode);
   return region?.subRegions.map(sr => sr.name) ?? [];
+}
+
+/**
+ * 根據子區域原文名稱取得 i18n key，用於翻譯顯示
+ */
+export function getSubRegionNameKey(regionCode: string, subRegionName: string): string | undefined {
+  const region = ALL_REGIONS.find(r => r.code === regionCode);
+  return region?.subRegions.find(sr => sr.name === subRegionName)?.nameKey;
 }
 
 /**

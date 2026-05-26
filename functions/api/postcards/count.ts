@@ -1,7 +1,7 @@
 // GET /api/postcards/count
 // Proxy for Supabase REST: postcards count
 
-import { handleOptions, jsonResponse, errorResponse, requireTurnstile, getSupabaseConfig, supabaseHeaders } from '../_shared';
+import { handleOptions, jsonResponse, errorResponse, getSupabaseConfig, supabaseHeaders } from '../_shared';
 
 export async function onRequestOptions() {
   return handleOptions();
@@ -11,8 +11,8 @@ export async function onRequestGet(context: any) {
   const { request, env } = context;
 
   // 1. Verify Turnstile (token from query param for GET requests)
-  const blocked = await requireTurnstile(request, env);
-  if (blocked) return blocked;
+  
+  
 
   // 2. Query Supabase REST with HEAD + count
   const { url, key } = getSupabaseConfig(env);

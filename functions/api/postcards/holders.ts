@@ -1,7 +1,7 @@
 // POST /api/postcards/holders
 // Proxy for Supabase REST: holders table query
 
-import { handleOptions, jsonResponse, errorResponse, requireTurnstile, getSupabaseConfig, supabaseHeaders } from '../_shared';
+import { handleOptions, jsonResponse, errorResponse, getSupabaseConfig, supabaseHeaders } from '../_shared';
 
 export async function onRequestOptions() {
   return handleOptions();
@@ -9,10 +9,6 @@ export async function onRequestOptions() {
 
 export async function onRequestPost(context: any) {
   const { request, env } = context;
-
-  // 1. Verify Turnstile
-  const blocked = await requireTurnstile(request, env);
-  if (blocked) return blocked;
 
   // 2. Parse body
   let body: any;

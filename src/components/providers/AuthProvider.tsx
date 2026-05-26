@@ -52,7 +52,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/profile`, // 登入後預設導向個人檔案
+        redirectTo: window.location.href, // 保持當前的 URL（包含語系），登入後留在同一個畫面
       },
     });
     if (error) {

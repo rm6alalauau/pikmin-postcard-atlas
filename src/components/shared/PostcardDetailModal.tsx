@@ -31,11 +31,16 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import AddIcon from '@mui/icons-material/Add';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import type { Postcard, Holder } from '@/types';
-import { formatDistance, timeAgo } from '@/lib/mockData';
-import { fetchHolders, addHolder, addPostcardTag, reportPostcardTag } from '@/lib/supabase/api';
+import { formatDistance } from '@/lib/mockData';
+import { fetchHolders, addHolder, addPostcardTag, reportPostcardTag, fetchWishlistCount, addToWishlist, removeFromWishlist } from '@/lib/supabase/api';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { useRegion } from '@/components/providers/RegionProvider';
+import { getSubRegionNameKey } from '@/lib/regions';
 import { useRouter } from 'next/navigation';
+import { heroUrl } from '@/lib/imageUtils';
+import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
+import BookmarkIcon from '@mui/icons-material/Bookmark';
 
 const SlideTransition = React.forwardRef(function Transition(
   props: TransitionProps & { children: React.ReactElement },
@@ -51,6 +56,7 @@ interface PostcardDetailModalProps {
   userLat?: number;
   userLng?: number;
   onHolderUpdate?: () => void;
+  subRegionLabel?: string;
 }
 
 export default function PostcardDetailModal({
@@ -60,10 +66,22 @@ export default function PostcardDetailModal({
   userLat,
   userLng,
   onHolderUpdate,
+  subRegionLabel,
 }: PostcardDetailModalProps) {
   const { user } = useAuth();
   const { locale, t } = useLocale();
+  const { region } = useRegion();
   const router = useRouter();
+
+  // Compute the translated sub_region label
+  const computedSubRegionLabel = (() => {
+    if (subRegionLabel) return subRegionLabel;
+    if (!postcard?.sub_region) return undefined;
+    const key = getSubRegionNameKey(region, postcard.sub_region);
+    if (!key) return postcard.sub_region;
+    const translated = t(key as any);
+    return translated === key ? postcard.sub_region : translated;
+  })();
   const [showAddForm, setShowAddForm] = useState(false);
   const [friendCode, setFriendCode] = useState('');
   const [nickname, setNickname] = useState('');
@@ -90,7 +108,12 @@ export default function PostcardDetailModal({
   const [tagActionLoading, setTagActionLoading] = useState(false);
   const [tagReportTarget, setTagReportTarget] = useState<string | null>(null);
 
-  // 🔄 當 Modal 開啟時，從 Supabase 抓取持有者資料與重設標籤
+  // Wishlist State
+  const [wishlistCount, setWishlistCount] = useState(0);
+  const [userWishlisted, setUserWishlisted] = useState(false);
+  const [wishlistLoading, setWishlistLoading] = useState(false);
+
+  // 當 Modal 開啟時，從 Supabase 抓取持有者資料與重設標籤
   useEffect(() => {
     if (!open || !postcard) {
       setHolders([]);
@@ -111,6 +134,12 @@ export default function PostcardDetailModal({
     }
     setLocalTags(postcard.tags || []);
     loadHolders();
+
+    // Fetch wishlist count
+    fetchWishlistCount(postcard.guid).then(({ count, user_wishlisted }) => {
+      setWishlistCount(count);
+      setUserWishlisted(user_wishlisted);
+    });
   }, [open, postcard]);
 
   if (!postcard) return null;
@@ -140,10 +169,23 @@ export default function PostcardDetailModal({
   };
 
   const handleShareUrl = () => {
-    const shareUrl = `${window.location.origin}/explore?p=${postcard.guid}`;
+    const shareUrl = `${window.location.origin}/${locale}/explore/?p=${postcard.guid}`;
     navigator.clipboard.writeText(shareUrl).then(() => {
       setSnackbar({ open: true, message: t('detail.copied_link') });
     });
+  };
+
+  const formatTimeAgo = (dateStr: string) => {
+    const diff = Date.now() - new Date(dateStr).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return t('time.just_now');
+    if (mins < 60) return t('time.mins_ago', { count: mins });
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return t('time.hours_ago', { count: hours });
+    const days = Math.floor(hours / 24);
+    if (days < 30) return t('time.days_ago', { count: days });
+    const months = Math.floor(days / 30);
+    return t('time.months_ago', { count: months });
   };
 
   // Tag Actions
@@ -216,7 +258,7 @@ export default function PostcardDetailModal({
           >
             <Box
               component="img"
-              src={postcard.image_url}
+              src={heroUrl(postcard.image_url)}
               alt={postcard.name}
               sx={{
                 width: '100%',
@@ -272,9 +314,26 @@ export default function PostcardDetailModal({
             </Box>
             {/* Title on image */}
             <Box sx={{ position: 'absolute', bottom: 16, left: 20, right: 20 }}>
-              <Typography variant="h5" sx={{ color: '#fff', fontWeight: 700 }}>
-                {postcard.name}
-              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                <Typography variant="h5" sx={{ color: '#fff', fontWeight: 700 }}>
+                  {postcard.name}
+                </Typography>
+                {computedSubRegionLabel && (
+                  <Chip
+                    label={computedSubRegionLabel}
+                    size="small"
+                    sx={{
+                      height: 22,
+                      fontSize: '0.7rem',
+                      fontWeight: 600,
+                      bgcolor: 'rgba(255,255,255,0.2)',
+                      color: '#fff',
+                      backdropFilter: 'blur(4px)',
+                      border: '1px solid rgba(255,255,255,0.3)',
+                    }}
+                  />
+                )}
+              </Box>
               {distanceText && (
                 <Typography
                   variant="body2"
@@ -296,7 +355,7 @@ export default function PostcardDetailModal({
               onClick={handleNavigate}
               sx={{ mb: 2, borderRadius: 3 }}
             >
-              Google Maps {t('detail.navigate').replace('Google Maps ', '')}
+              {t('detail.navigate')}
             </Button>
 
             {/* Tags */}
@@ -448,7 +507,7 @@ export default function PostcardDetailModal({
                       >
                         <AccessTimeIcon sx={{ fontSize: 12, color: 'text.secondary' }} />
                         <Typography variant="caption" color="text.secondary">
-                          {timeAgo(holder.updated_at)}
+                          {formatTimeAgo(holder.updated_at)}
                         </Typography>
                       </Box>
                     </Box>
@@ -472,6 +531,27 @@ export default function PostcardDetailModal({
                 ))
               )}
             </Box>
+
+            {/* Wishlist count display */}
+            {wishlistCount > 0 && (
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 1,
+                  px: 2,
+                  py: 1.5,
+                  borderRadius: '12px',
+                  bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255, 183, 77, 0.1)' : 'rgba(255, 152, 0, 0.08)',
+                  mb: 2,
+                }}
+              >
+                <BookmarkIcon sx={{ fontSize: 18, color: 'warning.main' }} />
+                <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
+                  {t('wishlist.wanted_count', { count: wishlistCount })}
+                </Typography>
+              </Box>
+            )}
 
             {/* Add Form (toggle) */}
             {showAddForm && (
@@ -499,6 +579,7 @@ export default function PostcardDetailModal({
                   value={friendCode}
                   onChange={(e) => setFriendCode(e.target.value.replace(/\D/g, '').slice(0, 12))}
                   fullWidth
+                  required
                   sx={{ mb: 1.5 }}
                 />
                 <TextField
@@ -507,6 +588,7 @@ export default function PostcardDetailModal({
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
                   fullWidth
+                  required
                   sx={{ mb: 1.5 }}
                 />
                 <TextField
@@ -557,6 +639,7 @@ export default function PostcardDetailModal({
                       setShowAddForm(false);
                     }}
                     sx={{ flex: 1 }}
+                    disabled={!nickname.trim() || !friendCode.trim()}
                   >
                     {t('detail.submit')}
                   </Button>
@@ -565,27 +648,61 @@ export default function PostcardDetailModal({
             )}
 
             {/* Spacer for FAB */}
-            <Box sx={{ height: 80 }} />
+            <Box sx={{ height: 100 }} />
           </Box>
         </DialogContent>
 
-        {/* FAB - "I have this" */}
+        {/* FABs - "I have this" + "Want" */}
         {!showAddForm && (
-          <Fab
-            color="secondary"
-            variant="extended"
-            onClick={() => setShowAddForm(true)}
-            sx={{
-              position: 'fixed',
-              bottom: 24,
-              right: 24,
-              zIndex: 1300,
-              px: 3,
-            }}
-          >
-            <AddIcon sx={{ mr: 1 }} />
-            {t('detail.i_have_this')}
-          </Fab>
+          <Box sx={{ position: 'fixed', bottom: 24, right: 24, zIndex: 1300, display: 'flex', gap: 1.5, alignItems: 'center' }}>
+            {user && (
+              <Fab
+                color={userWishlisted ? 'primary' : 'default'}
+                variant="extended"
+                disabled={wishlistLoading}
+                onClick={async () => {
+                  if (!user) {
+                    setSnackbar({ open: true, message: t('common.login_required') });
+                    return;
+                  }
+                  setWishlistLoading(true);
+                  if (userWishlisted) {
+                    const res = await removeFromWishlist(postcard.guid);
+                    if (res.success) {
+                      setUserWishlisted(false);
+                      setWishlistCount(c => Math.max(0, c - 1));
+                      setSnackbar({ open: true, message: t('wishlist.removed') });
+                    } else {
+                      setSnackbar({ open: true, message: res.error || t('wishlist.remove_failed') });
+                    }
+                  } else {
+                    const res = await addToWishlist(postcard.guid);
+                    if (res.success) {
+                      setUserWishlisted(true);
+                      if (!res.already_exists) setWishlistCount(c => c + 1);
+                      setSnackbar({ open: true, message: t('wishlist.added') });
+                    } else {
+                      setSnackbar({ open: true, message: res.error || t('wishlist.add_failed') });
+                    }
+                  }
+                  setWishlistLoading(false);
+                }}
+                sx={{ px: 3 }}
+              >
+                {userWishlisted ? <BookmarkIcon sx={{ mr: 1 }} /> : <BookmarkBorderIcon sx={{ mr: 1 }} />}
+                {userWishlisted ? t('wishlist.already_wanted') : t('wishlist.want_this')}
+              </Fab>
+            )}
+            <Fab
+              color="secondary"
+              variant="extended"
+              onClick={() => setShowAddForm(true)}
+              sx={{ px: 3 }}
+            >
+              <AddIcon sx={{ mr: 1 }} />
+              {t('detail.i_have_this')}
+            </Fab>
+          </Box>
         )}
       </Dialog>
 

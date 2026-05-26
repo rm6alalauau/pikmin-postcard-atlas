@@ -13,7 +13,7 @@ export function detectLocaleFromBrowser(): Locale {
   // 1. Check localStorage
   try {
     const saved = localStorage.getItem('pikmin-locale');
-    if (saved && ['zh-TW', 'ja', 'en'].includes(saved)) {
+    if (saved && ['zh-TW', 'ja', 'en', 'ko'].includes(saved)) {
       return saved as Locale;
     }
   } catch {
@@ -24,6 +24,7 @@ export function detectLocaleFromBrowser(): Locale {
   const lang = navigator.language || '';
   if (lang.startsWith('ja')) return 'ja';
   if (lang.startsWith('en')) return 'en';
+  if (lang.startsWith('ko')) return 'ko';
 
   // 3. Default
   return 'zh-TW';
