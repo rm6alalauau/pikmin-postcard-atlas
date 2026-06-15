@@ -63,12 +63,17 @@ export async function onRequestDelete(context: any) {
       return new Response(JSON.stringify({ error: 'Cannot delete processed feedback' }), { status: 400 });
     }
 
-    // 2. 執行刪除
+    const supabaseServiceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!supabaseServiceKey) {
+      return new Response(JSON.stringify({ error: 'Server config error: missing service key' }), { status: 500 });
+    }
+
+    // 2. 執行刪除 (使用 Service Role Key 來繞過 RLS policy 限制，因為我們已經在上面驗證過權限了)
     const delRes = await fetch(`${supabaseUrl}/rest/v1/feedbacks?id=eq.${feedbackId}`, {
       method: 'DELETE',
       headers: {
-        'apikey': supabaseKey,
-        'Authorization': authHeader,
+        'apikey': supabaseServiceKey,
+        'Authorization': `Bearer ${supabaseServiceKey}`,
       }
     });
 
