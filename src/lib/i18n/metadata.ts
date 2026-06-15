@@ -46,6 +46,12 @@ const PAGE_TITLES: Record<string, Record<Locale, string>> = {
     en: 'My Bag',
     ko: '내 가방',
   },
+  leaderboard: {
+    'zh-TW': '貢獻排行榜',
+    ja: '貢献ランキング',
+    en: 'Leaderboard',
+    ko: '기여 리더보드',
+  },
 };
 
 const SITE_NAME: Record<Locale, string> = {

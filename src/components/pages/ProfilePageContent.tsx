@@ -51,7 +51,6 @@ import PostcardDetailModal from '@/components/shared/PostcardDetailModal';
 import FeedbackModal from '@/components/shared/FeedbackModal';
 import MyFeedbacks from '@/components/profile/MyFeedbacks';
 import MyContributions from '@/components/profile/MyContributions';
-import ContributionLeaderboard from '@/components/profile/ContributionLeaderboard';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import { useRegion } from '@/components/providers/RegionProvider';
 import { REGION_GROUPS, type Region } from '@/lib/regions';
@@ -408,16 +407,6 @@ export default function ProfilePage() {
 
         {/* Theme + Language + Region Selector (accessible without login) */}
         {renderSettingsBlock()}
-
-        {/* 測試模式：直接顯示排行榜 */}
-        <Paper elevation={0} sx={{ mt: 3, borderRadius: '24px', bgcolor: 'background.paper', border: 1, borderColor: 'divider', overflow: 'hidden', width: '100%' }}>
-          <Box sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <EmojiEventsIcon fontSize="small" color="action" />
-            <Typography variant="subtitle1" fontWeight={700}>貢獻排行榜 (預覽模式)</Typography>
-          </Box>
-          <Divider />
-          <ContributionLeaderboard />
-        </Paper>
 
           {/* 意見回饋按鈕 */}
           <Button
@@ -859,27 +848,6 @@ export default function ProfilePage() {
         {/* 我的回報明細 */}
         <MyFeedbacks />
 
-        {/* 貢獻排行榜 */}
-        <Paper
-          elevation={0}
-          sx={{
-            mt: 3,
-            borderRadius: '24px',
-            bgcolor: 'background.paper',
-            border: 1,
-            borderColor: 'divider',
-            overflow: 'hidden',
-          }}
-        >
-          <Box sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <EmojiEventsIcon fontSize="small" color="action" />
-            <Typography variant="subtitle1" fontWeight={700}>
-              貢獻排行榜
-            </Typography>
-          </Box>
-          <Divider />
-          <ContributionLeaderboard />
-        </Paper>
 
         {/* 我的貢獻明細 */}
         <Paper

@@ -39,7 +39,6 @@ import { thumbnailUrl } from '@/lib/imageUtils';
 import PostcardDetailModal from '@/components/shared/PostcardDetailModal';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import dynamic from 'next/dynamic';
-import ContributeButton from '@/components/contribute/ContributeButton';
 
 // Dynamically import map component (Leaflet requires browser)
 const RadarMap = dynamic(() => import('@/components/radar/MapView'), {
@@ -686,9 +685,6 @@ export default function RadarPage() {
         userLat={userLat ?? undefined}
         userLng={userLng ?? undefined}
       />
-      
-      {/* 貢獻明信片按鈕 */}
-      <ContributeButton />
     </Box>
   );
 }

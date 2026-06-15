@@ -7,7 +7,8 @@ const zhTW = {
   'nav.radar_full': '周邊雷達',
   'nav.explore_full': '探索畫廊',
   'nav.profile_full': '我的背包',
-
+  'nav.leaderboard': '排行榜',
+  'nav.leaderboard_full': '貢獻排行榜',
   // === App Title ===
   'app.title': '明信片圖鑑',
   'app.subtitle': 'Postcard Atlas',
@@ -66,6 +67,8 @@ const zhTW = {
   'profile.theme_system': '跟隨系統',
   'profile.language_title': '語言 / Language',
   'profile.region_title': '預設地區',
+  'profile.tab_settings': '背包設定',
+  'profile.tab_leaderboard': '貢獻排行榜',
   'profile.my_postcards': '我的明信片',
   'profile.cards_listed': '{active} / {total} 張上架',
   'profile.toggle_hint': '關閉開關後，您的好友代碼將不會顯示在該明信片下方',

@@ -17,6 +17,7 @@ import {
 import ExploreOutlinedIcon from '@mui/icons-material/ExploreOutlined';
 import PhotoLibraryOutlinedIcon from '@mui/icons-material/PhotoLibraryOutlined';
 import BackpackOutlinedIcon from '@mui/icons-material/BackpackOutlined';
+import EmojiEventsOutlinedIcon from '@mui/icons-material/EmojiEventsOutlined';
 import MenuIcon from '@mui/icons-material/Menu';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import AutoStoriesOutlinedIcon from '@mui/icons-material/AutoStoriesOutlined';
@@ -33,6 +34,7 @@ import FeedbackModal from '@/components/shared/FeedbackModal';
 const NAV_ITEMS: { labelKey: TranslationKeys; icon: React.ReactElement; basePath: string }[] = [
   { labelKey: 'nav.radar_full', icon: <ExploreOutlinedIcon />, basePath: '/radar' },
   { labelKey: 'nav.explore_full', icon: <PhotoLibraryOutlinedIcon />, basePath: '/explore' },
+  { labelKey: 'nav.leaderboard_full', icon: <EmojiEventsOutlinedIcon />, basePath: '/leaderboard' },
   { labelKey: 'nav.profile_full', icon: <BackpackOutlinedIcon />, basePath: '/profile' },
 ];
 

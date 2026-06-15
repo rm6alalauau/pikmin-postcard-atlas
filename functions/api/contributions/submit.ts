@@ -62,7 +62,7 @@ export async function onRequestPost(context: any) {
       const discordFormData = new FormData();
       
       const embed: any = {
-        title: `🗺️ 新的明信片貢獻：${name}`,
+        title: `新的明信片：${name}`,
         description: description || '無補充說明',
         color: 3066993, // 綠色
         fields: [
