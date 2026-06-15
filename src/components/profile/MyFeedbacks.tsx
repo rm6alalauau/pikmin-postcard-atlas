@@ -46,6 +46,7 @@ export default function MyFeedbacks() {
       const data = await fetchUserFeedbacks();
       setFeedbacks(data);
       setLoading(false);
+    }
     loadData();
   }, []);
 
