@@ -156,6 +156,9 @@ const en = {
   'feedback.error': 'Failed to send. Please try again later.',
   'feedback.network_error': 'Network error. Please try again later.',
   'feedback.file_too_large': 'Image must be under 5MB',
+  'feedback.redirect_contribute_title': 'Report via Contribution System',
+  'feedback.redirect_contribute_desc': 'Please use the Contribution System to report missing postcards.\nIt supports multiple screenshots, coordinates, and you can earn points.',
+  'feedback.redirect_contribute_btn': 'Go to Contribute',
 
   // === My Feedbacks ===
   'my_feedbacks.title': 'Report History',

@@ -21,6 +21,7 @@ import {
   InputAdornment,
   Divider,
   Popover,
+  Tooltip,
 } from '@mui/material';
 import { TransitionProps } from '@mui/material/transitions';
 import CloseIcon from '@mui/icons-material/Close';
@@ -29,6 +30,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import AddLocationAltIcon from '@mui/icons-material/AddLocationAlt';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
+import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useLocale } from '@/components/providers/LocaleProvider';
 
@@ -291,16 +293,17 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
                 {t('contribute.upload_hint')}
               </Typography>
               {items.length < 10 && (
-                <Button
-                  component="label"
-                  variant="outlined"
-                  size="small"
-                  startIcon={<CloudUploadOutlinedIcon />}
-                  sx={{ borderRadius: 2 }}
-                >
-                  {t('contribute.add_image')}
-                  <input type="file" accept="image/*" multiple hidden onChange={handleFileChange} ref={fileInputRef} />
-                </Button>
+                <Tooltip title={t('contribute.add_image')}>
+                  <IconButton
+                    component="label"
+                    color="primary"
+                    size="small"
+                    sx={{ border: 1, borderColor: 'primary.main', borderRadius: 2 }}
+                  >
+                    <AddPhotoAlternateOutlinedIcon fontSize="small" />
+                    <input type="file" accept="image/*" multiple hidden onChange={handleFileChange} ref={fileInputRef} />
+                  </IconButton>
+                </Tooltip>
               )}
             </Box>
 

@@ -155,6 +155,9 @@ const zhTW = {
   'feedback.error': '傳送失敗，請稍後再試。',
   'feedback.network_error': '網路錯誤，請稍後再試。',
   'feedback.file_too_large': '圖片大小不得超過 5MB',
+  'feedback.redirect_contribute_title': '使用社群貢獻系統回報',
+  'feedback.redirect_contribute_desc': '回報缺漏明信片請前往社群貢獻系統。\n支援上傳多張截圖與標記座標，並可累積貢獻積分。',
+  'feedback.redirect_contribute_btn': '前往貢獻明信片',
 
   // === My Feedbacks ===
   'my_feedbacks.title': '回報與建議紀錄',

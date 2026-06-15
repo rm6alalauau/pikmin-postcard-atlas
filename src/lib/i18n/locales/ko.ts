@@ -155,7 +155,10 @@ const ko = {
   'feedback.success': '제출 완료! 감사합니다.',
   'feedback.error': '전송 실패, 나중에 다시 시도해주세요.',
   'feedback.network_error': '네트워크 오류, 나중에 다시 시도해주세요.',
-  'feedback.file_too_large': '이미지 크기는 5MB를 초과할 수 없습니다',
+  'feedback.file_too_large': '이미지 크기는 5MB 이하여야 합니다',
+  'feedback.redirect_contribute_title': '공헌 시스템을 통해 보고',
+  'feedback.redirect_contribute_desc': '누락된 엽서 보고는 커뮤니티 공헌 시스템을 이용해 주세요.\n여러 장의 스크린샷과 좌표 업로드를 지원하며 공헌 포인트를 쌓을 수 있습니다.',
+  'feedback.redirect_contribute_btn': '엽서 공헌하기',
 
   // === My Feedbacks ===
   'my_feedbacks.title': '피드백 기록',

@@ -192,12 +192,9 @@ export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
             {type === 'missing_postcard' ? (
               <Box sx={{ textAlign: 'center', py: 4, bgcolor: 'action.hover', borderRadius: 3, mt: 1 }}>
                 <Typography variant="h6" color="text.primary" fontWeight={700} gutterBottom>
-                  使用社群貢獻系統回報
+                  {t('feedback.redirect_contribute_title')}
                 </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 3, px: 2, lineHeight: 1.6 }}>
-                  回報缺漏明信片請前往社群貢獻系統。<br/>
-                  支援上傳多張截圖與標記座標，並可累積貢獻積分。
-                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 3, px: 2, lineHeight: 1.6 }} dangerouslySetInnerHTML={{ __html: t('feedback.redirect_contribute_desc') }} />
                 <Button 
                   variant="contained" 
                   size="large" 
@@ -205,7 +202,7 @@ export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
                   sx={{ borderRadius: 3, px: 4, fontWeight: 700 }}
                   startIcon={<CloudUploadOutlinedIcon />}
                 >
-                  前往貢獻明信片
+                  {t('feedback.redirect_contribute_btn')}
                 </Button>
               </Box>
             ) : (

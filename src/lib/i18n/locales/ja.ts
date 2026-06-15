@@ -155,7 +155,10 @@ const ja = {
   'feedback.success': '送信しました！ありがとうございます。',
   'feedback.error': '送信に失敗しました。しばらくしてからお試しください。',
   'feedback.network_error': 'ネットワークエラーです。しばらくしてからお試しください。',
-  'feedback.file_too_large': '画像サイズは5MB以下にしてください',
+  'feedback.file_too_large': '画像サイズは5MB以内にしてください',
+  'feedback.redirect_contribute_title': '貢献システムから報告する',
+  'feedback.redirect_contribute_desc': 'ポストカードの抜け漏れ報告はコミュニティ貢献システムをご利用ください。\n複数のスクリーンショットや座標のアップロードに対応しており、貢献ポイントも貯まります。',
+  'feedback.redirect_contribute_btn': 'ポストカードを貢献',
 
   // === My Feedbacks ===
   'my_feedbacks.title': '報告・提案の履歴',
