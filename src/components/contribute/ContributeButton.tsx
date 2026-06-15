@@ -4,7 +4,11 @@ import React, { useState } from 'react';
 import { Fab, Tooltip } from '@mui/material';
 import AddLocationAltIcon from '@mui/icons-material/AddLocationAlt';
 import { useLocale } from '@/components/providers/LocaleProvider';
-import ContributeModal from './ContributeModal';
+import dynamic from 'next/dynamic';
+
+const ContributeModal = dynamic(() => import('./ContributeModal'), {
+  ssr: false,
+});
 
 export default function ContributeButton() {
   const { t } = useLocale();
