@@ -28,9 +28,14 @@ export async function onRequestPost(context: any) {
   // 3. Query Supabase REST API with ilike or exact filter
   const { url, key } = getSupabaseConfig(env);
   const exactMatch = body.exact_match === true;
+  const safeKeyword = keyword.replace(/"/g, '""'); // 處理雙引號
+  const orCondition = exactMatch 
+    ? `(name.eq."${safeKeyword}",tags.cs.{"${safeKeyword}"})`
+    : `(name.ilike."%${safeKeyword}%",tags.cs.{"${safeKeyword}"})`;
+
   const queryParams = new URLSearchParams({
     select: 'guid,name,latitude,longitude,image_url,tags',
-    name: exactMatch ? `eq.${keyword}` : `ilike.%${keyword}%`,
+    or: orCondition,
     order: 'name.asc',
     limit: String(limit),
   });
