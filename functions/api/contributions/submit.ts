@@ -47,7 +47,7 @@ export async function onRequestPost(context: any) {
     }
 
     if (!userId) {
-      userId = 'anonymous-test';
+      return new Response(JSON.stringify({ error: '請先登入後再進行貢獻' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
     }
 
     // 2. 上傳至 Discord
@@ -111,21 +111,11 @@ export async function onRequestPost(context: any) {
       } else {
         const errText = await discordRes.text();
         console.error('Discord webhook failed', errText);
-        return new Response(JSON.stringify({ error: `圖片上傳失敗: ${errText}` }), { status: 500 });
+        return new Response(JSON.stringify({ error: `圖片上傳失敗: ${errText}` }), { status: 500, headers: { 'Content-Type': 'application/json' } });
       }
     } else {
       console.warn('Discord Webhook URL not configured');
-      return new Response(JSON.stringify({ error: '伺服器設定錯誤: Discord Webhook URL not configured' }), { status: 500 });
-    }
-
-    if (userId === 'anonymous-test') {
-      return new Response(JSON.stringify({ 
-        success: true, 
-        message: `【預覽模式】感謝您的貢獻！目前為測試狀態，${items.length} 張圖檔已送至Discord但不寫入資料庫。` 
-      }), {
-        status: 200, 
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return new Response(JSON.stringify({ error: '伺服器設定錯誤: Discord Webhook URL not configured' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
     }
 
     // 3. 寫入 Supabase contributions 表 (多筆)
