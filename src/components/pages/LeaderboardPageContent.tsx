@@ -7,7 +7,7 @@ import ContributionLeaderboard from '@/components/profile/ContributionLeaderboar
 
 export default function LeaderboardPageContent() {
   return (
-    <Box sx={{ p: { xs: 2, sm: 3 }, maxWidth: 800, mx: 'auto', minHeight: '100vh', pb: 10 }}>
+    <Box sx={{ p: { xs: 2, sm: 3 }, maxWidth: 1200, mx: 'auto', minHeight: '100vh', pb: 10 }}>
       <Box sx={{ mb: 3 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
           <EmojiEventsIcon sx={{ fontSize: 32, color: '#D4A843' }} />
