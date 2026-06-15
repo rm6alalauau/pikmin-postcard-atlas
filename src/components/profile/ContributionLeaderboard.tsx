@@ -15,8 +15,10 @@ import {
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
 import { fetchContributionLeaderboard, type LeaderboardEntry } from '@/lib/supabase/api';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { useLocale } from '@/components/providers/LocaleProvider';
 
 export default function ContributionLeaderboard() {
+  const { t } = useLocale();
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
@@ -40,10 +42,10 @@ export default function ContributionLeaderboard() {
     return (
       <Box sx={{ py: 6, textAlign: 'center' }}>
         <Typography variant="body2" color="text.secondary">
-          目前還沒有人上榜
+          {t('leaderboard.empty')}
         </Typography>
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-          搶先成為第一位貢獻者吧！
+          {t('leaderboard.empty_hint')}
         </Typography>
       </Box>
     );
@@ -64,8 +66,8 @@ export default function ContributionLeaderboard() {
         {leaderboard.map((entry, idx) => {
           const rank = idx + 1;
           const isMe = user?.id === entry.user_id;
-          const displayName = entry.nickname || '匿名貢獻者';
-          const isAnonymous = displayName === '匿名貢獻者';
+          const displayName = entry.nickname || t('leaderboard.anonymous');
+          const isAnonymous = displayName === t('leaderboard.anonymous');
           const avatarLetter = isAnonymous ? '?' : displayName.charAt(0).toUpperCase();
           
           return (
@@ -90,12 +92,12 @@ export default function ContributionLeaderboard() {
                 <ListItemText
                   primary={
                     <Typography variant="body2" fontWeight={isMe ? 800 : 600} color={isMe ? 'primary.main' : 'text.primary'}>
-                      {displayName} {isMe && '(你)'}
+                      {displayName} {isMe && t('leaderboard.you')}
                     </Typography>
                   }
                   secondary={
                     <Typography variant="caption" color="text.secondary">
-                      共 {entry.contribution_count} 筆貢獻
+                      {t('leaderboard.contributions_count', { count: entry.contribution_count })}
                     </Typography>
                   }
                 />

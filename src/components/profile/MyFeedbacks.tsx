@@ -58,9 +58,9 @@ export default function MyFeedbacks() {
     const { success, error } = await deleteUserFeedback(deleteDialog);
     if (success) {
       setFeedbacks(prev => prev.filter(f => f.id !== deleteDialog));
-      setSnackbar({ open: true, msg: '回報單已刪除', severity: 'success' });
+      setSnackbar({ open: true, msg: t('my_feedbacks.delete_success'), severity: 'success' });
     } else {
-      setSnackbar({ open: true, msg: error || '刪除失敗', severity: 'error' });
+      setSnackbar({ open: true, msg: error || t('my_feedbacks.delete_error'), severity: 'error' });
     }
     setLoading(false);
     setDeleteDialog(null);
@@ -151,7 +151,7 @@ export default function MyFeedbacks() {
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                       <Chip label={item.status} size="small" variant="outlined" color={getStatusColor(item.status) as any} />
                       {item.status === '處理中' && (
-                        <Tooltip title="刪除此回報單">
+                        <Tooltip title={t('my_feedbacks.delete_tooltip')}>
                           <IconButton
                             size="small"
                             onClick={() => setDeleteDialog(item.id)}
@@ -247,13 +247,13 @@ export default function MyFeedbacks() {
 
       {/* 刪除確認 Dialog */}
       <Dialog open={!!deleteDialog} onClose={() => setDeleteDialog(null)}>
-        <DialogTitle>刪除回報單</DialogTitle>
+        <DialogTitle>{t('my_feedbacks.delete_confirm_title')}</DialogTitle>
         <DialogContent>
-          <Typography>確定要刪除這筆回報嗎？此操作無法復原。</Typography>
+          <Typography>{t('my_feedbacks.delete_confirm_text')}</Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDeleteDialog(null)} color="inherit">取消</Button>
-          <Button onClick={handleDelete} color="error" variant="contained">刪除</Button>
+          <Button onClick={() => setDeleteDialog(null)} color="inherit">{t('common.cancel')}</Button>
+          <Button onClick={handleDelete} color="error" variant="contained">{t('profile.delete')}</Button>
         </DialogActions>
       </Dialog>
 

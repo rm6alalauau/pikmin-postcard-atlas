@@ -7,6 +7,8 @@ const en = {
   'nav.radar_full': 'Nearby Radar',
   'nav.explore_full': 'Explore Gallery',
   'nav.profile_full': 'My Bag',
+  'nav.leaderboard': 'Leaderboard',
+  'nav.leaderboard_full': 'Contribution Leaderboard',
 
   // === App Title ===
   'app.title': 'Postcard Atlas',
@@ -66,6 +68,8 @@ const en = {
   'profile.theme_system': 'System',
   'profile.language_title': '語言 / Language',
   'profile.region_title': 'Default Region',
+  'profile.tab_settings': 'Bag Settings',
+  'profile.tab_leaderboard': 'Contribution Leaderboard',
   'profile.my_postcards': 'My Postcards',
   'profile.cards_listed': '{active} / {total} listed',
   'profile.toggle_hint': 'When off, your friend code won\'t be shown on this postcard',
@@ -158,6 +162,11 @@ const en = {
   'my_feedbacks.count': '{count} reports',
   'my_feedbacks.empty': 'No reports yet.',
   'my_feedbacks.reply': 'Reply',
+  'my_feedbacks.delete_tooltip': 'Delete this report',
+  'my_feedbacks.delete_confirm_title': 'Delete Report',
+  'my_feedbacks.delete_confirm_text': 'Are you sure you want to delete this report? This action cannot be undone.',
+  'my_feedbacks.delete_success': 'Report deleted successfully',
+  'my_feedbacks.delete_error': 'Failed to delete report',
 
   // === Regions ===
   'region.TW': 'Taiwan',
@@ -376,6 +385,47 @@ const en = {
   'time.hours_ago': '{count}h ago',
   'time.days_ago': '{count}d ago',
   'time.months_ago': '{count}mo ago',
+
+  // === Contribute ===
+  'contribute.title': 'Contribute Postcards',
+  'contribute.upload_hint': 'Upload postcard images and fill in details (max 10)',
+  'contribute.add_image': 'Add Image',
+  'contribute.image_unnamed': 'Image {index} (Unnamed)',
+  'contribute.coords_set': 'Coordinates set',
+  'contribute.coords_none': 'No coordinates',
+  'contribute.name_label': 'Postcard Name *',
+  'contribute.name_placeholder': 'e.g. Duck & Pastry Mural',
+  'contribute.lat_label': 'Latitude (Lat)',
+  'contribute.lng_label': 'Longitude (Lng)',
+  'contribute.desc_label': 'Description (Optional)',
+  'contribute.desc_placeholder': 'e.g. At the entrance of the park',
+  'contribute.empty_title': 'No images selected',
+  'contribute.select_images': 'Select Images',
+  'contribute.submit_all': 'Submit All ({count})',
+  'contribute.map_title': 'Pick Location on Map',
+  'contribute.map_clear': 'Clear / Skip',
+  'contribute.map_confirm': 'Use this location',
+  'contribute.coord_help_title': 'How to get postcard coordinates?',
+  'contribute.coord_help_step1': 'Open Pikmin Bloom App',
+  'contribute.coord_help_step2': 'Do nothing on the main screen',
+  'contribute.coord_help_step3': 'Turn on "Airplane Mode" ✈️',
+  'contribute.coord_help_step4': 'Go to your postcards, find the target one',
+  'contribute.coord_help_step5': 'The coordinates will appear on the screen',
+  'contribute.coord_help_step6': 'Long press the coordinates to copy',
+  'contribute.coord_help_tip': '💡 Tip: Remember to turn off Airplane Mode afterwards!',
+  'contribute.submit_success': 'Thank you! Your contribution has been submitted for review.',
+  'contribute.submit_error': 'Failed to submit, please try again later.',
+  'contribute.login_required': 'Please log in to contribute postcards',
+
+  // === Leaderboard ===
+  'leaderboard.title': 'Contribution Leaderboard',
+  'leaderboard.subtitle': 'Thanks to all players contributing to the Postcard Atlas! Here are our top contributors whose submissions have been approved.',
+  'leaderboard.top_contributors': 'Top 100 Contributors',
+  'leaderboard.empty': 'No one is on the board yet',
+  'leaderboard.empty_hint': 'Be the first to contribute!',
+  'leaderboard.you': '(You)',
+  'leaderboard.contributions_count': '{count} contributions',
+  'leaderboard.anonymous': 'Anonymous',
 };
 
 export default en;

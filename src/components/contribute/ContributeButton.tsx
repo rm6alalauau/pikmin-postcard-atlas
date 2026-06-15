@@ -16,7 +16,7 @@ export default function ContributeButton() {
 
   return (
     <>
-      <Tooltip title="貢獻明信片" placement="left">
+      <Tooltip title={t('contribute.title')} placement="left">
         <Fab
           color="primary"
           aria-label="contribute"

@@ -7,6 +7,8 @@ const ko = {
   'nav.radar_full': '주변 레이더',
   'nav.explore_full': '탐색 갤러리',
   'nav.profile_full': '내 가방',
+  'nav.leaderboard': '랭킹',
+  'nav.leaderboard_full': '공헌 랭킹',
 
   // === App Title ===
   'app.title': '엽서 도감',
@@ -66,6 +68,8 @@ const ko = {
   'profile.theme_system': '시스템 설정',
   'profile.language_title': '언어 / Language',
   'profile.region_title': '기본 지역',
+  'profile.tab_settings': '가방 설정',
+  'profile.tab_leaderboard': '공헌 랭킹',
   'profile.my_postcards': '내 엽서',
   'profile.cards_listed': '{active} / {total}장 등록',
   'profile.toggle_hint': '스위치를 끄면 해당 엽서 아래에 친구 코드가 표시되지 않습니다',
@@ -156,8 +160,13 @@ const ko = {
   // === My Feedbacks ===
   'my_feedbacks.title': '피드백 기록',
   'my_feedbacks.count': '{count}건 피드백',
-  'my_feedbacks.empty': '피드백 기록이 없습니다.',
+  'my_feedbacks.empty': '아직 보고가 없습니다.',
   'my_feedbacks.reply': '답변',
+  'my_feedbacks.delete_tooltip': '이 보고서 삭제',
+  'my_feedbacks.delete_confirm_title': '보고서 삭제',
+  'my_feedbacks.delete_confirm_text': '이 보고서를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.',
+  'my_feedbacks.delete_success': '보고서가 삭제되었습니다',
+  'my_feedbacks.delete_error': '삭제에 실패했습니다',
 
   // === Regions ===
   'region.TW': '대만',
@@ -376,6 +385,47 @@ const ko = {
   'time.hours_ago': '{count}시간 전',
   'time.days_ago': '{count}일 전',
   'time.months_ago': '{count}개월 전',
+
+  // === Contribute ===
+  'contribute.title': '엽서 공헌하기',
+  'contribute.upload_hint': '엽서 이미지를 업로드하고 세부 정보를 입력하세요 (최대 10장)',
+  'contribute.add_image': '이미지 추가',
+  'contribute.image_unnamed': '이미지 {index} (제목 없음)',
+  'contribute.coords_set': '좌표 설정됨',
+  'contribute.coords_none': '좌표 없음',
+  'contribute.name_label': '엽서 이름 *',
+  'contribute.name_placeholder': '예: 오리와 페이스트리 벽화',
+  'contribute.lat_label': '위도 (Lat)',
+  'contribute.lng_label': '경도 (Lng)',
+  'contribute.desc_label': '추가 설명 (선택)',
+  'contribute.desc_placeholder': '예: 공원 입구 부근',
+  'contribute.empty_title': '선택된 이미지가 없습니다',
+  'contribute.select_images': '이미지 선택하여 업로드',
+  'contribute.submit_all': '모두 제출 ({count}장)',
+  'contribute.map_title': '지도에서 위치 선택',
+  'contribute.map_clear': '지우기 / 건너뛰기',
+  'contribute.map_confirm': '이 위치 사용',
+  'contribute.coord_help_title': '엽서 좌표를 얻는 방법',
+  'contribute.coord_help_step1': '피크민 블룸 앱을 엽니다',
+  'contribute.coord_help_step2': '메인 화면에서 아무것도 하지 마세요',
+  'contribute.coord_help_step3': '스마트폰의 "비행기 모드"를 켭니다 ✈️',
+  'contribute.coord_help_step4': '엽서 목록으로 이동하여 해당 엽서를 찾습니다',
+  'contribute.coord_help_step5': '화면에 좌표가 표시됩니다',
+  'contribute.coord_help_step6': '좌표 텍스트를 길게 눌러 복사합니다',
+  'contribute.coord_help_tip': '💡 팁: 작업 후 비행기 모드를 끄는 것을 잊지 마세요!',
+  'contribute.submit_success': '공헌해 주셔서 감사합니다! 데이터가 검토를 위해 제출되었습니다.',
+  'contribute.submit_error': '제출에 실패했습니다. 나중에 다시 시도해 주세요.',
+  'contribute.login_required': '엽서를 공헌하려면 로그인해 주세요',
+
+  // === Leaderboard ===
+  'leaderboard.title': '공헌 랭킹',
+  'leaderboard.subtitle': 'Pikmin Postcard Atlas에 공헌해 주신 모든 플레이어 여러분께 감사드립니다! 제출된 데이터가 가장 많이 승인된 상위 공헌자들입니다.',
+  'leaderboard.top_contributors': '상위 100명 공헌자',
+  'leaderboard.empty': '아직 순위에 아무도 없습니다',
+  'leaderboard.empty_hint': '첫 번째 공헌자가 되어보세요!',
+  'leaderboard.you': '(나)',
+  'leaderboard.contributions_count': '총 {count} 건의 공헌',
+  'leaderboard.anonymous': '익명 공헌자',
 };
 
 export default ko;

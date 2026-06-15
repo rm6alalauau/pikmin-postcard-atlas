@@ -20,6 +20,7 @@ import {
   Collapse,
   InputAdornment,
   Divider,
+  Popover,
 } from '@mui/material';
 import { TransitionProps } from '@mui/material/transitions';
 import CloseIcon from '@mui/icons-material/Close';
@@ -27,6 +28,7 @@ import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import AddLocationAltIcon from '@mui/icons-material/AddLocationAlt';
+import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useLocale } from '@/components/providers/LocaleProvider';
 
@@ -82,6 +84,15 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
   const [loading, setLoading] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, msg: '', severity: 'success' as 'success' | 'error' | 'warning' });
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Coord Help Popover State
+  const [coordHelpAnchorEl, setCoordHelpAnchorEl] = useState<HTMLElement | null>(null);
+  const handleCoordHelpOpen = (event: React.MouseEvent<HTMLElement>) => {
+    setCoordHelpAnchorEl(event.currentTarget);
+  };
+  const handleCoordHelpClose = () => {
+    setCoordHelpAnchorEl(null);
+  };
 
   useEffect(() => {
     if (mapOpen && !tempLat && navigator.geolocation) {
@@ -226,10 +237,10 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
       const data = await res.json();
 
       if (res.ok && data.success) {
-        setSnackbar({ open: true, msg: data.message || '貢獻成功！', severity: 'success' });
+        setSnackbar({ open: true, msg: data.message || t('contribute.submit_success'), severity: 'success' });
         setTimeout(() => handleClose(), 2000);
       } else {
-        setSnackbar({ open: true, msg: data.error || '發生錯誤', severity: 'error' });
+        setSnackbar({ open: true, msg: data.error || t('contribute.submit_error'), severity: 'error' });
       }
     } catch (err) {
       console.error(err);
@@ -267,7 +278,7 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
         }}
       >
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pb: 1, flexShrink: 0, bgcolor: 'background.paper' }}>
-          <Typography component="div" variant="h6" fontWeight={800}>貢獻明信片</Typography>
+          <Typography component="div" variant="h6" fontWeight={800}>{t('contribute.title')}</Typography>
           <IconButton disabled={loading} onClick={handleClose} size="small" sx={{ bgcolor: 'action.hover' }}>
             <CloseIcon fontSize="small" />
           </IconButton>
@@ -277,7 +288,7 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
           <Box sx={{ p: 2 }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
               <Typography variant="body2" color="text.secondary">
-                請上傳明信片圖片並填寫資料 (最多 10 張)
+                {t('contribute.upload_hint')}
               </Typography>
               {items.length < 10 && (
                 <Button
@@ -287,7 +298,7 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
                   startIcon={<CloudUploadOutlinedIcon />}
                   sx={{ borderRadius: 2 }}
                 >
-                  新增圖片
+                  {t('contribute.add_image')}
                   <input type="file" accept="image/*" multiple hidden onChange={handleFileChange} ref={fileInputRef} />
                 </Button>
               )}
@@ -304,10 +315,10 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
                     />
                     <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                       <Typography variant="subtitle2" noWrap sx={{ color: item.name ? 'text.primary' : 'text.secondary' }}>
-                        {item.name || `圖片 ${index + 1} (未命名)`}
+                        {item.name || t('contribute.image_unnamed', { index: index + 1 })}
                       </Typography>
                       <Typography variant="caption" color="text.secondary" noWrap display="block">
-                        {item.lat && item.lng ? `📍 座標已設定` : '⚪ 無座標'}
+                        {item.lat && item.lng ? `📍 ${t('contribute.coords_set')}` : `⚪ ${t('contribute.coords_none')}`}
                       </Typography>
                     </Box>
                     <Box sx={{ display: 'flex', gap: 0.5 }}>
@@ -328,9 +339,9 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
                     <Divider />
                     <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, bgcolor: 'action.hover', p: 2 }}>
                       <TextField
-                        label="明信片名稱 *"
+                        label={t('contribute.name_label')}
                         size="small"
-                        placeholder="例如：鴨子與糕餅壁畫"
+                        placeholder={t('contribute.name_placeholder')}
                         value={item.name}
                         onChange={(e) => updateItem(item.id, 'name', e.target.value)}
                         fullWidth
@@ -340,7 +351,7 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
                       
                       <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
                         <TextField
-                          label="緯度 (Lat)"
+                          label={t('contribute.lat_label')}
                           size="small"
                           type="number"
                           value={item.lat ?? ''}
@@ -349,7 +360,7 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
                           InputLabelProps={{ shrink: true }}
                         />
                         <TextField
-                          label="經度 (Lng)"
+                          label={t('contribute.lng_label')}
                           size="small"
                           type="number"
                           value={item.lng ?? ''}
@@ -365,12 +376,19 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
                         >
                           <AddLocationAltIcon fontSize="small" />
                         </Button>
+                        <IconButton
+                          size="small"
+                          onClick={handleCoordHelpOpen}
+                          sx={{ height: 40, width: 40 }}
+                        >
+                          <HelpOutlineIcon fontSize="small" color="action" />
+                        </IconButton>
                       </Box>
 
                       <TextField
-                        label="補充說明 (選填)"
+                        label={t('contribute.desc_label')}
                         size="small"
-                        placeholder="例如：在XX公園的入口處"
+                        placeholder={t('contribute.desc_placeholder')}
                         multiline
                         rows={2}
                         value={item.description}
@@ -397,13 +415,13 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
                   }}
                 >
                   <CloudUploadOutlinedIcon sx={{ fontSize: 48, color: 'text.secondary', mb: 1 }} />
-                  <Typography color="text.secondary">尚未選擇任何圖片</Typography>
+                  <Typography color="text.secondary">{t('contribute.empty_title')}</Typography>
                   <Button
                     component="label"
                     variant="contained"
                     sx={{ mt: 2, borderRadius: 2 }}
                   >
-                    選擇圖片上傳
+                    {t('contribute.select_images')}
                     <input type="file" accept="image/*" multiple hidden onChange={handleFileChange} ref={fileInputRef} />
                   </Button>
                 </Box>
@@ -420,7 +438,7 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
               </Alert>
             )}
             <Button variant="contained" onClick={handleSubmit} disabled={loading} fullWidth size="large" sx={{ borderRadius: 2 }}>
-              {loading ? <CircularProgress size={24} color="inherit" /> : `送出全部 (${items.length}張)`}
+              {loading ? <CircularProgress size={24} color="inherit" /> : t('contribute.submit_all', { count: items.length })}
             </Button>
           </Box>
         )}
@@ -434,7 +452,7 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
         maxWidth="sm"
         sx={{ zIndex: 1400 }}
       >
-        <DialogTitle sx={{ pb: 1 }}>在地圖上標記位置</DialogTitle>
+        <DialogTitle sx={{ pb: 1 }}>{t('contribute.map_title')}</DialogTitle>
         <DialogContent sx={{ p: 0, display: 'flex', flexDirection: 'column' }}>
           <Box sx={{ position: 'relative', width: '100%', height: 350, bgcolor: '#e0e0e0' }}>
             {mapOpen && (
@@ -459,8 +477,8 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
             </Box>
           </Box>
           <Box sx={{ p: 2, display: 'flex', gap: 2 }}>
-            <Button variant="outlined" onClick={handleSkipMap} fullWidth>清除/跳過座標</Button>
-            <Button variant="contained" onClick={handleConfirmMap} fullWidth>使用此位置</Button>
+            <Button variant="outlined" onClick={handleSkipMap} fullWidth>{t('contribute.map_clear')}</Button>
+            <Button variant="contained" onClick={handleConfirmMap} fullWidth>{t('contribute.map_confirm')}</Button>
           </Box>
         </DialogContent>
       </Dialog>
@@ -476,6 +494,32 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
           {snackbar.msg}
         </Alert>
       </Snackbar>
+
+      <Popover
+        open={Boolean(coordHelpAnchorEl)}
+        anchorEl={coordHelpAnchorEl}
+        onClose={handleCoordHelpClose}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'center' }}
+        sx={{ zIndex: 1500 }}
+      >
+        <Box sx={{ p: 2, maxWidth: 320 }}>
+          <Typography variant="subtitle2" fontWeight={700} gutterBottom>
+            📍 {t('contribute.coord_help_title')}
+          </Typography>
+          <Typography variant="body2" component="ol" sx={{ m: 0, pl: 2, color: 'text.secondary', display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+            <li>{t('contribute.coord_help_step1')}</li>
+            <li>{t('contribute.coord_help_step2')}</li>
+            <li>{t('contribute.coord_help_step3')}</li>
+            <li>{t('contribute.coord_help_step4')}</li>
+            <li>{t('contribute.coord_help_step5')}</li>
+            <li>{t('contribute.coord_help_step6')}</li>
+          </Typography>
+          <Typography variant="caption" sx={{ display: 'block', mt: 1.5, color: 'primary.main', fontWeight: 600 }}>
+            {t('contribute.coord_help_tip')}
+          </Typography>
+        </Box>
+      </Popover>
     </>
   );
 }
