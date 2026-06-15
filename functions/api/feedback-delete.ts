@@ -42,7 +42,7 @@ export async function onRequestDelete(context: any) {
       method: 'GET',
       headers: {
         'apikey': supabaseKey,
-        'Authorization': `Bearer ${supabaseKey}`,
+        'Authorization': authHeader,
       }
     });
 
@@ -68,7 +68,7 @@ export async function onRequestDelete(context: any) {
       method: 'DELETE',
       headers: {
         'apikey': supabaseKey,
-        'Authorization': `Bearer ${supabaseKey}`,
+        'Authorization': authHeader,
       }
     });
 
