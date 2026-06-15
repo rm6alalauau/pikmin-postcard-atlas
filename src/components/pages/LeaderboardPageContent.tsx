@@ -8,9 +8,9 @@ import ContributionLeaderboard from '@/components/profile/ContributionLeaderboar
 export default function LeaderboardPageContent() {
   return (
     <Box sx={{ p: { xs: 2, sm: 3 }, maxWidth: 800, mx: 'auto', minHeight: '100vh', pb: 10 }}>
-      <Box sx={{ mb: 4, display: 'flex', alignItems: 'center', gap: 1 }}>
-        <EmojiEventsIcon sx={{ fontSize: 36, color: '#fbc02d' }} />
-        <Typography variant="h4" fontWeight={800}>
+      <Box sx={{ mb: 4, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <EmojiEventsIcon sx={{ fontSize: 36, color: '#D4A843' }} />
+        <Typography variant="h4" fontWeight={800} color="primary.main">
           貢獻排行榜
         </Typography>
       </Box>

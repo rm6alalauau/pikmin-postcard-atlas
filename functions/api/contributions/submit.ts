@@ -60,7 +60,8 @@ export async function onRequestPost(context: any) {
 
       items.forEach((item, index) => {
         const file = files[index];
-        const safeFileName = `file_${index}_${file.name.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
+        // Use a perfectly safe filename for Discord to avoid 400 errors
+        const safeFileName = `image${index}.png`;
         
         discordFormData.append(`file[${index}]`, file, safeFileName);
 
@@ -133,7 +134,7 @@ export async function onRequestPost(context: any) {
     // 建立 rows
     const rowsToInsert = items.map((item, index) => {
       // 尋找對應的 attachment url
-      const safeFileName = `file_${index}_${files[index].name.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
+      const safeFileName = `image${index}.png`;
       const att = uploadedAttachments.find(a => a.filename === safeFileName);
       const imgUrl = att ? att.url : '';
 
