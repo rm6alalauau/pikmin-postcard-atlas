@@ -79,7 +79,7 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
   const [tempLng, setTempLng] = useState<number>(121.5645);
 
   const [loading, setLoading] = useState(false);
-  const [snackbar, setSnackbar] = useState({ open: false, msg: '', severity: 'success' as 'success' | 'error' });
+  const [snackbar, setSnackbar] = useState({ open: false, msg: '', severity: 'success' as 'success' | 'error' | 'warning' });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
