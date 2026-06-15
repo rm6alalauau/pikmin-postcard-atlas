@@ -32,6 +32,7 @@ import PostcardDetailModal from '@/components/shared/PostcardDetailModal';
 import type { Postcard } from '@/types';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
+import ContributeButton from '@/components/contribute/ContributeButton';
 
 const MASONRY_BREAKPOINTS = {
   default: 4,
@@ -618,6 +619,9 @@ function ExplorePageContent() {
         postcard={selectedPostcard}
         subRegionLabel={selectedPostcard ? translateSR(postcardSubRegionMap.get(selectedPostcard.guid) || '') : undefined}
       />
+
+      {/* 貢獻明信片按鈕 */}
+      <ContributeButton />
     </Box>
   );
 }

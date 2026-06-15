@@ -2,7 +2,12 @@
 // 處理來自前端的 multipart/form-data，並轉發給 Discord 與 Supabase。
 
 // 簡易記憶體防頻繁限制 (以 Edge 節點為範圍，預防短時間連續轟炸)
-const RATE_LIMIT_MAP = new Map<string, number>();
+interface RateLimitData {
+  lastSubmitTime: number;
+  submissionsToday: number;
+  date: string;
+}
+const RATE_LIMIT_MAP = new Map<string, RateLimitData>();
 const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 限制 1 分鐘內 1 次
 
 export async function onRequestPost(context: any) {
@@ -10,17 +15,24 @@ export async function onRequestPost(context: any) {
 
   // 取得使用者 IP (Cloudflare 特有 Header)
   const clientIp = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const today = new Date().toDateString();
+  let isSilent = false;
 
   // 檢查頻率限制
   if (clientIp !== 'unknown') {
-    const lastSubmitTime = RATE_LIMIT_MAP.get(clientIp);
-    if (lastSubmitTime && Date.now() - lastSubmitTime < RATE_LIMIT_WINDOW_MS) {
-      return new Response(JSON.stringify({ 
-        error: '您傳送回報的速度太快了，請休息一下（1分鐘後再試）！' 
-      }), { 
-        status: 429, 
-        headers: { 'Content-Type': 'application/json' } 
-      });
+    const data = RATE_LIMIT_MAP.get(clientIp);
+    if (data) {
+      if (Date.now() - data.lastSubmitTime < RATE_LIMIT_WINDOW_MS) {
+        return new Response(JSON.stringify({ 
+          error: '您傳送回報的速度太快了，請休息一下（1分鐘後再試）！' 
+        }), { 
+          status: 429, 
+          headers: { 'Content-Type': 'application/json' } 
+        });
+      }
+      if (data.date === today) {
+        isSilent = true; // 同一天已經回報過，設定為靜音
+      }
     }
   }
 
@@ -85,9 +97,14 @@ export async function onRequestPost(context: any) {
       discordFormData.append('file[0]', file, file.name);
     }
 
-    discordFormData.append('payload_json', JSON.stringify({
+    const payloadData: any = {
       embeds: [embed]
-    }));
+    };
+    if (isSilent) {
+      payloadData.flags = 4096; // Discord 靜音推播 (Suppress Notifications)
+    }
+
+    discordFormData.append('payload_json', JSON.stringify(payloadData));
 
     // ?wait=true 可以取回附檔 CDN 網址
     const discordUrl = discordWebhookUrl.includes('?') 
@@ -153,9 +170,20 @@ export async function onRequestPost(context: any) {
       }
     }
 
-    // 成功送出後，紀錄最後時間
+    // 成功送出後，紀錄最後時間與當天次數
     if (clientIp !== 'unknown') {
-      RATE_LIMIT_MAP.set(clientIp, Date.now());
+      const data = RATE_LIMIT_MAP.get(clientIp);
+      if (data && data.date === today) {
+        data.lastSubmitTime = Date.now();
+        data.submissionsToday += 1;
+      } else {
+        RATE_LIMIT_MAP.set(clientIp, {
+          lastSubmitTime: Date.now(),
+          submissionsToday: 1,
+          date: today,
+        });
+      }
+
       // 定期清理舊的 IP (避免記憶體持續增長)
       if (RATE_LIMIT_MAP.size > 1000) {
         RATE_LIMIT_MAP.clear();

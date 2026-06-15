@@ -747,3 +747,62 @@ export async function backfillHoldersMeta(
 
   return { success: true, updated: data?.length || 0 };
 }
+
+// =============================================
+// 社群貢獻明信片 (Contributions)
+// =============================================
+
+export interface Contribution {
+  id: string;
+  name: string;
+  description: string;
+  latitude: number | null;
+  longitude: number | null;
+  country_code: string | null;
+  image_urls: string[];
+  status: 'pending' | 'approved' | 'rejected';
+  reject_reason: string | null;
+  points_awarded: number;
+  created_at: string;
+  reviewed_at: string | null;
+}
+
+export interface LeaderboardEntry {
+  user_id: string;
+  nickname: string;
+  contribution_count: number;
+  total_points: number;
+  last_contribution_at: string;
+}
+
+export async function fetchMyContributions(): Promise<Contribution[]> {
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData?.user) return [];
+
+  const { data, error } = await supabase
+    .from('contributions')
+    .select('*')
+    .eq('user_id', userData.user.id)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('Failed to fetch contributions:', error);
+    return [];
+  }
+  return data as Contribution[];
+}
+
+export async function fetchContributionLeaderboard(): Promise<LeaderboardEntry[]> {
+  const { data, error } = await supabase
+    .from('contribution_leaderboard')
+    .select('*')
+    .order('total_points', { ascending: false })
+    .order('contribution_count', { ascending: false })
+    .limit(50);
+
+  if (error) {
+    console.error('Failed to fetch leaderboard:', error);
+    return [];
+  }
+  return data as LeaderboardEntry[];
+}

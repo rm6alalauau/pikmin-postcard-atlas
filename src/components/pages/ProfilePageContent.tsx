@@ -50,6 +50,8 @@ import { thumbnailUrl } from '@/lib/imageUtils';
 import PostcardDetailModal from '@/components/shared/PostcardDetailModal';
 import FeedbackModal from '@/components/shared/FeedbackModal';
 import MyFeedbacks from '@/components/profile/MyFeedbacks';
+import MyContributions from '@/components/profile/MyContributions';
+import ContributionLeaderboard from '@/components/profile/ContributionLeaderboard';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import { useRegion } from '@/components/providers/RegionProvider';
 import { REGION_GROUPS, type Region } from '@/lib/regions';
@@ -59,6 +61,8 @@ import PublicIcon from '@mui/icons-material/Public';
 import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
+import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
+import AddLocationAltIcon from '@mui/icons-material/AddLocationAlt';
 
 const THEME_OPTIONS: { mode: ThemeMode; icon: React.ReactElement; labelKey: TranslationKeys }[] = [
   { mode: 'light', icon: <LightModeOutlinedIcon />, labelKey: 'profile.theme_light' },
@@ -844,6 +848,50 @@ export default function ProfilePage() {
 
         {/* 我的回報明細 */}
         <MyFeedbacks />
+
+        {/* 貢獻排行榜 */}
+        <Paper
+          elevation={0}
+          sx={{
+            mt: 3,
+            borderRadius: '24px',
+            bgcolor: 'background.paper',
+            border: 1,
+            borderColor: 'divider',
+            overflow: 'hidden',
+          }}
+        >
+          <Box sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <EmojiEventsIcon fontSize="small" color="action" />
+            <Typography variant="subtitle1" fontWeight={700}>
+              貢獻排行榜
+            </Typography>
+          </Box>
+          <Divider />
+          <ContributionLeaderboard />
+        </Paper>
+
+        {/* 我的貢獻明細 */}
+        <Paper
+          elevation={0}
+          sx={{
+            mt: 3,
+            borderRadius: '24px',
+            bgcolor: 'background.paper',
+            border: 1,
+            borderColor: 'divider',
+            overflow: 'hidden',
+          }}
+        >
+          <Box sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <AddLocationAltIcon fontSize="small" color="action" />
+            <Typography variant="subtitle1" fontWeight={700}>
+              我的貢獻紀錄
+            </Typography>
+          </Box>
+          <Divider />
+          <MyContributions />
+        </Paper>
 
         {/* 自訂對話框：取代 window.confirm，避免被瀏覽器靜默阻擋 */}
         <Dialog
