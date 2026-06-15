@@ -243,7 +243,11 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
     <>
       <Dialog
         open={open}
-        onClose={!loading ? handleClose : undefined}
+        onClose={(event, reason) => {
+          if (reason !== 'backdropClick' && !loading) {
+            handleClose();
+          }
+        }}
         fullWidth
         maxWidth="sm"
         TransitionComponent={SlideTransition}
@@ -409,7 +413,12 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
         </DialogContent>
 
         {items.length > 0 && (
-          <Box sx={{ p: 2, bgcolor: 'background.paper', borderTop: 1, borderColor: 'divider', display: 'flex', gap: 2 }}>
+          <Box sx={{ p: 2, bgcolor: 'background.paper', borderTop: 1, borderColor: 'divider', display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {snackbar.open && snackbar.severity === 'error' && (
+              <Alert severity="error" sx={{ borderRadius: 2 }}>
+                {snackbar.msg}
+              </Alert>
+            )}
             <Button variant="contained" onClick={handleSubmit} disabled={loading} fullWidth size="large" sx={{ borderRadius: 2 }}>
               {loading ? <CircularProgress size={24} color="inherit" /> : `送出全部 (${items.length}張)`}
             </Button>
