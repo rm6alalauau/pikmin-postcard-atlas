@@ -12,7 +12,6 @@ import {
   Dialog,
   DialogContent,
   IconButton,
-  IconButton,
   Tooltip,
   DialogTitle,
   DialogActions,
