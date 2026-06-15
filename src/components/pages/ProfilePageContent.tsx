@@ -54,6 +54,7 @@ import MyFeedbacks from '@/components/profile/MyFeedbacks';
 import MyContributions from '@/components/profile/MyContributions';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import { useRegion } from '@/components/providers/RegionProvider';
+import { useRouter } from 'next/navigation';
 import { REGION_GROUPS, type Region } from '@/lib/regions';
 import { LOCALES, type TranslationKeys } from '@/lib/i18n';
 import LanguageOutlinedIcon from '@mui/icons-material/LanguageOutlined';
