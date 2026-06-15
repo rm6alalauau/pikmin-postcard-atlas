@@ -10,24 +10,27 @@ import {
   TextField,
   Button,
   IconButton,
-  Stepper,
-  Step,
-  StepLabel,
   CircularProgress,
   Snackbar,
   Alert,
   Slide,
+  Card,
+  CardContent,
+  CardMedia,
+  Collapse,
+  InputAdornment,
 } from '@mui/material';
 import { TransitionProps } from '@mui/material/transitions';
 import CloseIcon from '@mui/icons-material/Close';
 import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import AddLocationAltIcon from '@mui/icons-material/AddLocationAlt';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useLocale } from '@/components/providers/LocaleProvider';
 
 // Leaflet for map picking
 import { MapContainer, TileLayer, useMapEvents } from 'react-leaflet';
-import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 const SlideTransition = React.forwardRef(function Transition(
@@ -37,7 +40,6 @@ const SlideTransition = React.forwardRef(function Transition(
   return <Slide direction="up" ref={ref} {...props} />;
 });
 
-// A component to catch map center on move end
 function MapCenterTracker({ onCenterChange }: { onCenterChange: (lat: number, lng: number) => void }) {
   const map = useMapEvents({
     moveend: () => {
@@ -53,129 +55,161 @@ interface ContributeModalProps {
   onClose: () => void;
 }
 
+interface ContributionItem {
+  id: string;
+  file: File;
+  previewUrl: string;
+  name: string;
+  description: string;
+  lat: number | null;
+  lng: number | null;
+}
+
 export default function ContributeModal({ open, onClose }: ContributeModalProps) {
-  const { session, signInWithGoogle } = useAuth();
+  const { session } = useAuth();
   const { t } = useLocale();
 
-  const [activeStep, setActiveStep] = useState(0);
+  const [items, setItems] = useState<ContributionItem[]>([]);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  
+  // Map Picker State
+  const [mapOpen, setMapOpen] = useState(false);
+  const [mapTargetId, setMapTargetId] = useState<string | null>(null);
+  const [tempLat, setTempLat] = useState<number>(25.0339); // Default Taipei 101
+  const [tempLng, setTempLng] = useState<number>(121.5645);
 
-  // Form State
-  const [lat, setLat] = useState<number | null>(null);
-  const [lng, setLng] = useState<number | null>(null);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [files, setFiles] = useState<File[]>([]);
-  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
-
-  // System State
   const [loading, setLoading] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, msg: '', severity: 'success' as 'success' | 'error' });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Map state
-  const [tempLat, setTempLat] = useState<number>(25.0339); // Default Taipei 101
-  const [tempLng, setTempLng] = useState<number>(121.5645);
-
   useEffect(() => {
-    // Try to get user's current location once opened
-    if (open && activeStep === 0 && !lat) {
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            setTempLat(pos.coords.latitude);
-            setTempLng(pos.coords.longitude);
-          },
-          () => {} // ignore error
-        );
-      }
+    if (mapOpen && !tempLat && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setTempLat(pos.coords.latitude);
+          setTempLng(pos.coords.longitude);
+        },
+        () => {}
+      );
     }
-  }, [open, activeStep, lat]);
+  }, [mapOpen, tempLat]);
+
+  const handleClose = () => {
+    onClose();
+  };
 
   const resetForm = () => {
-    setActiveStep(0);
-    setLat(null);
-    setLng(null);
-    setName('');
-    setDescription('');
-    setFiles([]);
-    previewUrls.forEach(url => URL.revokeObjectURL(url));
-    setPreviewUrls([]);
+    items.forEach(item => URL.revokeObjectURL(item.previewUrl));
+    setItems([]);
+    setExpandedId(null);
   };
 
-  const handleClose = (event?: {}, reason?: 'backdropClick' | 'escapeKeyDown') => {
-    if (reason === 'backdropClick') return;
-    onClose();
-    setTimeout(resetForm, 300);
-  };
-
-  const handleNext = () => {
-    if (activeStep === 0) {
-      setLat(tempLat);
-      setLng(tempLng);
+  useEffect(() => {
+    if (!open) {
+      resetForm();
     }
-    setActiveStep((prev) => prev + 1);
-  };
-
-  const handleSkipLocation = () => {
-    setLat(null);
-    setLng(null);
-    setActiveStep((prev) => prev + 1);
-  };
-
-  const handleBack = () => {
-    setActiveStep((prev) => prev - 1);
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
+    if (e.target.files) {
       const newFiles = Array.from(e.target.files);
-      const validFiles = newFiles.filter(f => f.size <= 5 * 1024 * 1024);
+      const remainingSlots = 10 - items.length;
+      if (newFiles.length > remainingSlots) {
+        setSnackbar({ open: true, msg: `最多只能再選 ${remainingSlots} 張圖片`, severity: 'warning' });
+      }
+
+      const allowedFiles = newFiles.slice(0, remainingSlots);
+      const newItems: ContributionItem[] = allowedFiles.map(file => ({
+        id: Math.random().toString(36).substring(7),
+        file,
+        previewUrl: URL.createObjectURL(file),
+        name: '',
+        description: '',
+        lat: null,
+        lng: null,
+      }));
+
+      setItems(prev => [...prev, ...newItems]);
       
-      if (validFiles.length < newFiles.length) {
-        setSnackbar({ open: true, msg: '部分檔案超過 5MB 限制被忽略', severity: 'error' });
+      if (allowedFiles.length > 0 && !expandedId) {
+        setExpandedId(newItems[0].id);
       }
-
-      if (files.length + validFiles.length > 5) {
-        setSnackbar({ open: true, msg: '最多只能上傳 5 張圖片', severity: 'error' });
-        return;
-      }
-
-      const mergedFiles = [...files, ...validFiles];
-      setFiles(mergedFiles);
-      setPreviewUrls(mergedFiles.map(f => URL.createObjectURL(f)));
     }
-    if (fileInputRef.current) fileInputRef.current.value = '';
+    // Reset input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
   };
 
-  const removeFile = (index: number) => {
-    const newFiles = [...files];
-    const newUrls = [...previewUrls];
-    newFiles.splice(index, 1);
-    URL.revokeObjectURL(newUrls[index]);
-    newUrls.splice(index, 1);
-    setFiles(newFiles);
-    setPreviewUrls(newUrls);
+  const removeItem = (id: string) => {
+    const item = items.find(i => i.id === id);
+    if (item) URL.revokeObjectURL(item.previewUrl);
+    setItems(prev => prev.filter(i => i.id !== id));
+    if (expandedId === id) setExpandedId(null);
+  };
+
+  const updateItem = (id: string, field: keyof ContributionItem, value: any) => {
+    setItems(prev => prev.map(item => item.id === id ? { ...item, [field]: value } : item));
+  };
+
+  const updateItemCoords = (id: string, lat: number | null, lng: number | null) => {
+    setItems(prev => prev.map(item => item.id === id ? { ...item, lat, lng } : item));
+  };
+
+  const handleOpenMap = (item: ContributionItem) => {
+    setMapTargetId(item.id);
+    if (item.lat && item.lng) {
+      setTempLat(item.lat);
+      setTempLng(item.lng);
+    } else {
+      setTempLat(25.0339);
+      setTempLng(121.5645);
+    }
+    setMapOpen(true);
+  };
+
+  const handleConfirmMap = () => {
+    if (mapTargetId) {
+      updateItemCoords(mapTargetId, tempLat, tempLng);
+    }
+    setMapOpen(false);
+  };
+
+  const handleSkipMap = () => {
+    if (mapTargetId) {
+      updateItemCoords(mapTargetId, null, null);
+    }
+    setMapOpen(false);
   };
 
   const handleSubmit = async () => {
-    if (!name.trim()) {
-      setSnackbar({ open: true, msg: '請填寫明信片名稱', severity: 'error' });
+    if (items.length === 0) {
+      setSnackbar({ open: true, msg: '請至少上傳一張截圖', severity: 'error' });
       return;
     }
-    if (files.length === 0) {
-      setSnackbar({ open: true, msg: '請至少上傳一張截圖', severity: 'error' });
+
+    const missingNames = items.findIndex(i => !i.name.trim());
+    if (missingNames !== -1) {
+      setExpandedId(items[missingNames].id);
+      setSnackbar({ open: true, msg: '請為所有明信片填寫名稱', severity: 'error' });
       return;
     }
 
     setLoading(true);
     try {
       const formData = new FormData();
-      formData.append('name', name);
-      formData.append('description', description);
-      if (lat !== null) formData.append('latitude', String(lat));
-      if (lng !== null) formData.append('longitude', String(lng));
+      const itemsData = items.map(i => ({
+        name: i.name,
+        description: i.description,
+        latitude: i.lat,
+        longitude: i.lng,
+      }));
       
-      files.forEach(f => formData.append('files', f));
+      formData.append('items', JSON.stringify(itemsData));
+      items.forEach((i, idx) => {
+        formData.append(`file_${idx}`, i.file);
+      });
 
       const headers: HeadersInit = {};
       if (session?.access_token) {
@@ -204,22 +238,6 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
     }
   };
 
-  /* 
-  if (!session) {
-    return (
-      <Dialog open={open} onClose={handleClose} maxWidth="xs" fullWidth>
-        <DialogTitle>需要登入</DialogTitle>
-        <DialogContent>
-          <Typography mb={2}>貢獻明信片功能需要登入後才能使用，並累積您的積分！</Typography>
-          <Button variant="contained" fullWidth onClick={signInWithGoogle}>使用 Google 登入</Button>
-        </DialogContent>
-      </Dialog>
-    );
-  }
-  */
-
-  const steps = ['選取地點', '明信片資訊', '上傳截圖'];
-
   return (
     <>
       <Dialog
@@ -238,128 +256,202 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
             height: { xs: '90vh', sm: 'auto' },
             maxHeight: '90vh',
             display: 'flex',
-            flexDirection: 'column'
+            flexDirection: 'column',
+            bgcolor: 'background.default'
           },
         }}
       >
-        <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pb: 1, flexShrink: 0 }}>
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pb: 1, flexShrink: 0, bgcolor: 'background.paper' }}>
           <Typography component="div" variant="h6" fontWeight={800}>貢獻明信片</Typography>
           <IconButton disabled={loading} onClick={handleClose} size="small" sx={{ bgcolor: 'action.hover' }}>
             <CloseIcon fontSize="small" />
           </IconButton>
         </DialogTitle>
 
-        <Box sx={{ px: 3, pt: 1, pb: 2, flexShrink: 0 }}>
-          <Stepper activeStep={activeStep} alternativeLabel>
-            {steps.map((label) => (
-              <Step key={label}>
-                <StepLabel>{label}</StepLabel>
-              </Step>
-            ))}
-          </Stepper>
-        </Box>
-
-        <DialogContent sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', overflowY: 'auto', px: 3, pb: 3 }}>
-          {activeStep === 0 && (
-            <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', height: '100%', minHeight: 300 }}>
-              <Typography variant="body2" color="text.secondary" mb={2}>
-                拖曳地圖，將中央對準明信片的實際位置。（提供座標可獲得額外 2 分！）
-              </Typography>
-              <Box sx={{ position: 'relative', flexGrow: 1, borderRadius: 2, overflow: 'hidden', border: '2px solid', borderColor: 'primary.main' }}>
-                {open && (
-                  <MapContainer
-                    center={[tempLat, tempLng]}
-                    zoom={16}
-                    style={{ width: '100%', height: '100%' }}
-                    zoomControl={false}
-                  >
-                    <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                    <MapCenterTracker onCenterChange={(lat, lng) => { setTempLat(lat); setTempLng(lng); }} />
-                  </MapContainer>
-                )}
-                {/* 固定在中央的圖釘 */}
-                <Box sx={{
-                  position: 'absolute', top: '50%', left: '50%',
-                  transform: 'translate(-50%, -100%)', zIndex: 1000,
-                  fontSize: '32px', filter: 'drop-shadow(0 4px 4px rgba(0,0,0,0.3))',
-                  pointerEvents: 'none'
-                }}>
-                  📍
-                </Box>
-              </Box>
-              <Box sx={{ display: 'flex', gap: 2, mt: 3 }}>
-                <Button variant="outlined" onClick={handleSkipLocation} fullWidth>跳過座標</Button>
-                <Button variant="contained" onClick={handleNext} fullWidth>使用此位置</Button>
-              </Box>
-            </Box>
-          )}
-
-          {activeStep === 1 && (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-              <TextField
-                label="明信片名稱 *"
-                placeholder="例如：鴨子與糕餅壁畫"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                fullWidth
-                autoFocus
-              />
-              <TextField
-                label="補充說明 (選填)"
-                placeholder="例如：在XX公園的入口處"
-                multiline
-                rows={4}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                fullWidth
-              />
-              <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
-                <Button variant="outlined" onClick={handleBack} fullWidth>上一步</Button>
-                <Button variant="contained" onClick={handleNext} disabled={!name.trim()} fullWidth>下一步</Button>
-              </Box>
-            </Box>
-          )}
-
-          {activeStep === 2 && (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <DialogContent sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', p: 0 }}>
+          <Box sx={{ p: 2 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
               <Typography variant="body2" color="text.secondary">
-                請上傳明信片的截圖（最多 5 張）。審核通過後會加入地圖。
+                請上傳明信片圖片並填寫資料 (最多 10 張)
               </Typography>
+              {items.length < 10 && (
+                <Button
+                  component="label"
+                  variant="outlined"
+                  size="small"
+                  startIcon={<CloudUploadOutlinedIcon />}
+                  sx={{ borderRadius: 2 }}
+                >
+                  新增圖片
+                  <input type="file" accept="image/*" multiple hidden onChange={handleFileChange} ref={fileInputRef} />
+                </Button>
+              )}
+            </Box>
 
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                {previewUrls.map((url, index) => (
-                  <Box key={index} sx={{ position: 'relative', width: 80, height: 80, borderRadius: 1, overflow: 'hidden', border: '1px solid #ccc' }}>
-                    <Box component="img" src={url} sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    <IconButton
-                      size="small"
-                      onClick={() => removeFile(index)}
-                      sx={{ position: 'absolute', top: 2, right: 2, bgcolor: 'rgba(0,0,0,0.5)', color: 'white', p: 0.5, '&:hover': { bgcolor: 'red' } }}
-                    >
-                      <DeleteOutlineIcon sx={{ fontSize: 16 }} />
-                    </IconButton>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              {items.map((item, index) => (
+                <Card key={item.id} elevation={0} sx={{ border: 1, borderColor: 'divider', borderRadius: 3, overflow: 'visible' }}>
+                  <Box sx={{ display: 'flex', p: 1.5, alignItems: 'center', gap: 2 }}>
+                    <CardMedia
+                      component="img"
+                      image={item.previewUrl}
+                      sx={{ width: 60, height: 60, borderRadius: 2, objectFit: 'cover' }}
+                    />
+                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                      <Typography variant="subtitle2" noWrap sx={{ color: item.name ? 'text.primary' : 'text.secondary' }}>
+                        {item.name || `圖片 ${index + 1} (未命名)`}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" noWrap display="block">
+                        {item.lat && item.lng ? `📍 座標已設定` : '⚪ 無座標'}
+                      </Typography>
+                    </Box>
+                    <Box sx={{ display: 'flex', gap: 0.5 }}>
+                      <IconButton
+                        size="small"
+                        onClick={() => setExpandedId(expandedId === item.id ? null : item.id)}
+                        color={expandedId === item.id ? 'primary' : 'default'}
+                      >
+                        <EditOutlinedIcon fontSize="small" />
+                      </IconButton>
+                      <IconButton size="small" onClick={() => removeItem(item.id)} color="error">
+                        <DeleteOutlineIcon fontSize="small" />
+                      </IconButton>
+                    </Box>
                   </Box>
-                ))}
-                
-                {files.length < 5 && (
+
+                  <Collapse in={expandedId === item.id}>
+                    <Divider />
+                    <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, bgcolor: 'action.hover', p: 2 }}>
+                      <TextField
+                        label="明信片名稱 *"
+                        size="small"
+                        placeholder="例如：鴨子與糕餅壁畫"
+                        value={item.name}
+                        onChange={(e) => updateItem(item.id, 'name', e.target.value)}
+                        fullWidth
+                        autoFocus
+                        InputLabelProps={{ shrink: true }}
+                      />
+                      
+                      <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
+                        <TextField
+                          label="緯度 (Lat)"
+                          size="small"
+                          type="number"
+                          value={item.lat ?? ''}
+                          onChange={(e) => updateItem(item.id, 'lat', e.target.value ? parseFloat(e.target.value) : null)}
+                          fullWidth
+                          InputLabelProps={{ shrink: true }}
+                        />
+                        <TextField
+                          label="經度 (Lng)"
+                          size="small"
+                          type="number"
+                          value={item.lng ?? ''}
+                          onChange={(e) => updateItem(item.id, 'lng', e.target.value ? parseFloat(e.target.value) : null)}
+                          fullWidth
+                          InputLabelProps={{ shrink: true }}
+                        />
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          onClick={() => handleOpenMap(item)}
+                          sx={{ height: 40, minWidth: 'auto', px: 1.5 }}
+                        >
+                          <AddLocationAltIcon fontSize="small" />
+                        </Button>
+                      </Box>
+
+                      <TextField
+                        label="補充說明 (選填)"
+                        size="small"
+                        placeholder="例如：在XX公園的入口處"
+                        multiline
+                        rows={2}
+                        value={item.description}
+                        onChange={(e) => updateItem(item.id, 'description', e.target.value)}
+                        fullWidth
+                        InputLabelProps={{ shrink: true }}
+                      />
+                    </CardContent>
+                  </Collapse>
+                </Card>
+              ))}
+
+              {items.length === 0 && (
+                <Box
+                  sx={{
+                    py: 8,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    border: '2px dashed',
+                    borderColor: 'divider',
+                    borderRadius: 3,
+                    bgcolor: 'background.paper'
+                  }}
+                >
+                  <CloudUploadOutlinedIcon sx={{ fontSize: 48, color: 'text.secondary', mb: 1 }} />
+                  <Typography color="text.secondary">尚未選擇任何圖片</Typography>
                   <Button
                     component="label"
-                    sx={{ width: 80, height: 80, border: '1px dashed #999', borderRadius: 1, display: 'flex', flexDirection: 'column', color: 'text.secondary' }}
+                    variant="contained"
+                    sx={{ mt: 2, borderRadius: 2 }}
                   >
-                    <CloudUploadOutlinedIcon />
-                    <Typography variant="caption">上傳</Typography>
+                    選擇圖片上傳
                     <input type="file" accept="image/*" multiple hidden onChange={handleFileChange} ref={fileInputRef} />
                   </Button>
-                )}
-              </Box>
-
-              <Box sx={{ display: 'flex', gap: 2, mt: 4 }}>
-                <Button variant="outlined" onClick={handleBack} disabled={loading} fullWidth>上一步</Button>
-                <Button variant="contained" onClick={handleSubmit} disabled={loading || files.length === 0} fullWidth>
-                  {loading ? <CircularProgress size={24} color="inherit" /> : '🚀 送出貢獻'}
-                </Button>
-              </Box>
+                </Box>
+              )}
             </Box>
-          )}
+          </Box>
+        </DialogContent>
+
+        {items.length > 0 && (
+          <Box sx={{ p: 2, bgcolor: 'background.paper', borderTop: 1, borderColor: 'divider', display: 'flex', gap: 2 }}>
+            <Button variant="contained" onClick={handleSubmit} disabled={loading} fullWidth size="large" sx={{ borderRadius: 2 }}>
+              {loading ? <CircularProgress size={24} color="inherit" /> : `送出全部 (${items.length}張)`}
+            </Button>
+          </Box>
+        )}
+      </Dialog>
+
+      {/* Map Picker Dialog */}
+      <Dialog
+        open={mapOpen}
+        onClose={() => setMapOpen(false)}
+        fullWidth
+        maxWidth="sm"
+        sx={{ zIndex: 1400 }}
+      >
+        <DialogTitle sx={{ pb: 1 }}>在地圖上標記位置</DialogTitle>
+        <DialogContent sx={{ p: 0, display: 'flex', flexDirection: 'column' }}>
+          <Box sx={{ position: 'relative', width: '100%', height: 350, bgcolor: '#e0e0e0' }}>
+            {mapOpen && (
+              <MapContainer
+                center={[tempLat, tempLng]}
+                zoom={16}
+                style={{ width: '100%', height: '100%' }}
+                zoomControl={false}
+              >
+                <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                <MapCenterTracker onCenterChange={(lat, lng) => { setTempLat(lat); setTempLng(lng); }} />
+              </MapContainer>
+            )}
+            {/* 固定在中央的圖釘 */}
+            <Box sx={{
+              position: 'absolute', top: '50%', left: '50%',
+              transform: 'translate(-50%, -100%)', zIndex: 1000,
+              fontSize: '32px', filter: 'drop-shadow(0 4px 4px rgba(0,0,0,0.3))',
+              pointerEvents: 'none'
+            }}>
+              📍
+            </Box>
+          </Box>
+          <Box sx={{ p: 2, display: 'flex', gap: 2 }}>
+            <Button variant="outlined" onClick={handleSkipMap} fullWidth>清除/跳過座標</Button>
+            <Button variant="contained" onClick={handleConfirmMap} fullWidth>使用此位置</Button>
+          </Box>
         </DialogContent>
       </Dialog>
 
@@ -368,7 +460,7 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
         autoHideDuration={4000}
         onClose={() => setSnackbar({ ...snackbar, open: false })}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        sx={{ zIndex: 1400 }}
+        sx={{ zIndex: 1500 }}
       >
         <Alert severity={snackbar.severity} variant="filled" sx={{ borderRadius: 2 }}>
           {snackbar.msg}

@@ -12,13 +12,20 @@ import {
   Dialog,
   DialogContent,
   IconButton,
-  Tooltip
+  IconButton,
+  Tooltip,
+  DialogTitle,
+  DialogActions,
+  Button,
+  Snackbar,
+  Alert
 } from '@mui/material';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import CloseIcon from '@mui/icons-material/Close';
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
 import ReplyIcon from '@mui/icons-material/Reply';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-import { fetchUserFeedbacks, Feedback } from '@/lib/supabase/api';
+import { fetchUserFeedbacks, deleteUserFeedback, Feedback } from '@/lib/supabase/api';
 import { formatDistanceToNow } from 'date-fns';
 import { zhTW } from 'date-fns/locale';
 import { ja as jaLocale } from 'date-fns/locale';
@@ -39,9 +46,25 @@ export default function MyFeedbacks() {
       const data = await fetchUserFeedbacks();
       setFeedbacks(data);
       setLoading(false);
-    }
     loadData();
   }, []);
+
+  const [deleteDialog, setDeleteDialog] = useState<string | null>(null);
+  const [snackbar, setSnackbar] = useState({ open: false, msg: '', severity: 'success' as 'success' | 'error' });
+
+  const handleDelete = async () => {
+    if (!deleteDialog) return;
+    setLoading(true);
+    const { success, error } = await deleteUserFeedback(deleteDialog);
+    if (success) {
+      setFeedbacks(prev => prev.filter(f => f.id !== deleteDialog));
+      setSnackbar({ open: true, msg: '回報單已刪除', severity: 'success' });
+    } else {
+      setSnackbar({ open: true, msg: error || '刪除失敗', severity: 'error' });
+    }
+    setLoading(false);
+    setDeleteDialog(null);
+  };
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -125,7 +148,20 @@ export default function MyFeedbacks() {
                         {formatDistanceToNow(new Date(item.created_at), { addSuffix: true, locale: dateFnsLocale })}
                       </Typography>
                     </Box>
-                    <Chip label={item.status} size="small" variant="outlined" color={getStatusColor(item.status) as any} />
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <Chip label={item.status} size="small" variant="outlined" color={getStatusColor(item.status) as any} />
+                      {item.status === '處理中' && (
+                        <Tooltip title="刪除此回報單">
+                          <IconButton
+                            size="small"
+                            onClick={() => setDeleteDialog(item.id)}
+                            sx={{ color: 'text.secondary', '&:hover': { color: 'error.main', bgcolor: 'error.lighter' } }}
+                          >
+                            <DeleteOutlineIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                    </Box>
                   </Box>
 
                   {/* 內容與圖片 */}
@@ -206,8 +242,32 @@ export default function MyFeedbacks() {
               sx={{ width: '100%', maxHeight: '90vh', objectFit: 'contain', display: 'block' }}
             />
           )}
+          )}
         </Box>
       </Dialog>
+
+      {/* 刪除確認 Dialog */}
+      <Dialog open={!!deleteDialog} onClose={() => setDeleteDialog(null)}>
+        <DialogTitle>刪除回報單</DialogTitle>
+        <DialogContent>
+          <Typography>確定要刪除這筆回報嗎？此操作無法復原。</Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleteDialog(null)} color="inherit">取消</Button>
+          <Button onClick={handleDelete} color="error" variant="contained">刪除</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={() => setSnackbar({ ...snackbar, open: false })}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert severity={snackbar.severity} sx={{ width: '100%' }}>
+          {snackbar.msg}
+        </Alert>
+      </Snackbar>
     </>
   );
 }

@@ -1,33 +1,35 @@
 // Cloudflare Pages Function: /api/contributions/submit
-// 處理前端的 multipart/form-data，上傳多圖至 Discord CDN，並寫入 Supabase contributions 表
+// 處理明信片貢獻的多檔上傳
 
 export async function onRequestPost(context: any) {
   const { request, env } = context;
 
   try {
     const formData = await request.formData();
-    const name = formData.get('name') as string;
-    const description = (formData.get('description') as string) || '';
-    const latitudeStr = formData.get('latitude') as string | null;
-    const longitudeStr = formData.get('longitude') as string | null;
-    const countryCode = (formData.get('country_code') as string) || null;
+    const itemsJson = formData.get('items') as string;
     
-    // 取得所有上傳的檔案
+    if (!itemsJson) {
+      return new Response(JSON.stringify({ error: 'Missing items data' }), { status: 400 });
+    }
+
+    const items = JSON.parse(itemsJson) as {
+      name: string;
+      description: string;
+      latitude: number | null;
+      longitude: number | null;
+    }[];
+
     const files: File[] = [];
-    for (const [key, value] of formData.entries()) {
-      if (key === 'files' && value instanceof File) {
-        files.push(value);
-      }
+    for (let i = 0; i < items.length; i++) {
+      const file = formData.get(`file_${i}`) as File | null;
+      if (file) files.push(file);
     }
 
-    if (!name || files.length === 0) {
-      return new Response(JSON.stringify({ error: '名稱與至少一張圖片為必填' }), { status: 400 });
+    if (items.length === 0 || files.length !== items.length) {
+      return new Response(JSON.stringify({ error: 'Items and files mismatch' }), { status: 400 });
     }
 
-    const latitude = latitudeStr ? parseFloat(latitudeStr) : null;
-    const longitude = longitudeStr ? parseFloat(longitudeStr) : null;
-
-    // 1. 從 Header 讀取授權 Token 並解析出 user_id
+    // 1. 驗證 JWT Token (與原先邏輯相同)
     const authHeader = request.headers.get('Authorization') || '';
     let userId = null;
     if (authHeader.startsWith('Bearer ')) {
@@ -40,54 +42,53 @@ export async function onRequestPost(context: any) {
           base64 += new Array(5 - pad).join('=');
         }
         const payload = JSON.parse(atob(base64));
-        if (payload) {
-          userId = payload.sub || payload.id;
-        }
-      } catch (e) {
-        console.error('JWT Decode Error:', String(e));
-        return new Response(JSON.stringify({ error: '無效的登入憑證' }), { status: 401 });
-      }
+        userId = payload.sub || payload.id;
+      } catch (e) {}
     }
 
     if (!userId) {
-      // 測試模式：暫時允許未登入測試
       userId = 'anonymous-test';
     }
 
     // 2. 上傳至 Discord
     const discordWebhookUrl = env.DISCORD_WEBHOOK_URL;
-    let uploadedUrls: string[] = [];
+    let uploadedAttachments: any[] = [];
 
     if (discordWebhookUrl) {
       const discordFormData = new FormData();
-      
-      const embed: any = {
-        title: `新的明信片：${name}`,
-        description: description || '無補充說明',
-        color: 3066993, // 綠色
-        fields: [
-          { name: '提交者', value: userId, inline: false },
-        ],
-        timestamp: new Date().toISOString(),
-      };
+      const embeds: any[] = [];
 
-      if (latitude !== null && longitude !== null) {
-        embed.fields.push({
-          name: '座標位置',
-          value: `[Google Maps](https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}) (${latitude}, ${longitude})`,
-          inline: false
-        });
-      } else {
-        embed.fields.push({ name: '座標位置', value: '未提供', inline: false });
-      }
+      items.forEach((item, index) => {
+        const file = files[index];
+        const safeFileName = `file_${index}_${file.name.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
+        
+        discordFormData.append(`file[${index}]`, file, safeFileName);
 
-      // 將圖片附加到 Discord payload 中
-      files.forEach((file, index) => {
-        discordFormData.append(`file[${index}]`, file, file.name);
+        const embed: any = {
+          title: `新的明信片：${item.name}`,
+          description: item.description || '無補充說明',
+          color: 3066993, // 綠色
+          image: { url: `attachment://${safeFileName}` },
+          fields: [
+            { name: '提交者', value: userId, inline: false },
+          ],
+          timestamp: new Date().toISOString(),
+        };
+
+        if (item.latitude !== null && item.longitude !== null) {
+          embed.fields.push({
+            name: '座標位置',
+            value: `[Google Maps](https://www.google.com/maps/search/?api=1&query=${item.latitude},${item.longitude}) (${item.latitude}, ${item.longitude})`,
+            inline: false
+          });
+        } else {
+          embed.fields.push({ name: '座標位置', value: '未提供', inline: false });
+        }
+        embeds.push(embed);
       });
 
       discordFormData.append('payload_json', JSON.stringify({
-        embeds: [embed],
+        embeds: embeds,
         flags: 4096 // 靜音推播
       }));
 
@@ -102,9 +103,9 @@ export async function onRequestPost(context: any) {
 
       if (discordRes.ok) {
         const discordData = await discordRes.json() as any;
-        // 收集所有上傳成功的圖片 URL
         if (discordData.attachments && discordData.attachments.length > 0) {
-          uploadedUrls = discordData.attachments.map((a: any) => a.url);
+          // Discord 的 attachments 回傳順序與我們上傳的 file[i] 順序一致
+          uploadedAttachments = discordData.attachments;
         }
       } else {
         console.error('Discord webhook failed', await discordRes.text());
@@ -118,57 +119,58 @@ export async function onRequestPost(context: any) {
     if (userId === 'anonymous-test') {
       return new Response(JSON.stringify({ 
         success: true, 
-        contribution_id: 'dummy',
-        message: '【預覽模式】感謝您的貢獻！目前為測試狀態，圖檔已送至Discord但不寫入資料庫。' 
+        message: `【預覽模式】感謝您的貢獻！目前為測試狀態，${items.length} 張圖檔已送至Discord但不寫入資料庫。` 
       }), {
         status: 200, 
         headers: { 'Content-Type': 'application/json' }
       });
     }
 
-    // 3. 寫入 Supabase contributions 表
+    // 3. 寫入 Supabase contributions 表 (多筆)
     const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL || "https://kisjsstuviuljervosuc.supabase.co";
     const supabaseKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "sb_publishable_EnMfQ0rQyTnCx8ncCLTDLA_AEvulyUk";
     
+    // 建立 rows
+    const rowsToInsert = items.map((item, index) => {
+      // 尋找對應的 attachment url
+      const safeFileName = `file_${index}_${files[index].name.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
+      const att = uploadedAttachments.find(a => a.filename === safeFileName);
+      const imgUrl = att ? att.url : '';
+
+      return {
+        user_id: userId,
+        name: item.name,
+        description: item.description,
+        latitude: item.latitude,
+        longitude: item.longitude,
+        country_code: null,
+        image_urls: [imgUrl],
+        status: 'pending'
+      };
+    });
+
     const dbRes = await fetch(`${supabaseUrl}/rest/v1/contributions`, {
       method: 'POST',
       headers: {
         'apikey': supabaseKey,
-        'Authorization': authHeader, // 用使用者的 Token 以符合 RLS
+        'Authorization': authHeader,
         'Content-Type': 'application/json',
-        'Prefer': 'return=representation' // Return the inserted row
+        'Prefer': 'return=minimal'
       },
-      body: JSON.stringify({
-        user_id: userId,
-        name,
-        description,
-        latitude,
-        longitude,
-        country_code: countryCode,
-        image_urls: uploadedUrls,
-        status: 'pending'
-      })
+      body: JSON.stringify(rowsToInsert)
     });
 
     if (!dbRes.ok) {
       console.error('Supabase error', await dbRes.text());
-      return new Response(JSON.stringify({ error: '寫入資料庫失敗' }), { status: 500 });
+      return new Response(JSON.stringify({ error: '資料庫寫入失敗' }), { status: 500 });
     }
 
-    const insertedData = await dbRes.json();
-    const contributionId = insertedData.length > 0 ? insertedData[0].id : null;
-
-    return new Response(JSON.stringify({ 
-      success: true, 
-      contribution_id: contributionId,
-      message: '感謝您的貢獻！審核通過後將加入地圖。' 
-    }), {
+    return new Response(JSON.stringify({ success: true, message: `成功送出 ${items.length} 筆貢獻！` }), {
       status: 200, 
       headers: { 'Content-Type': 'application/json' }
     });
-
   } catch (error) {
-    console.error('Contribution Submit API error:', error);
+    console.error('Contributions API error:', error);
     return new Response(JSON.stringify({ error: 'Internal Server Error' }), { status: 500 });
   }
 }

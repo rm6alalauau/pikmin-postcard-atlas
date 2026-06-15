@@ -572,6 +572,33 @@ export async function fetchUserFeedbacks(): Promise<Feedback[]> {
   return data as Feedback[];
 }
 
+/**
+ * 刪除使用者本人送出的回報單 (需登入，且限「處理中」)
+ */
+export async function deleteUserFeedback(feedbackId: string): Promise<{ success: boolean; error?: string }> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  if (!sessionData?.session) return { success: false, error: '請先登入' };
+
+  try {
+    const res = await fetch(`/api/feedback-delete?id=${feedbackId}`, {
+      method: 'DELETE',
+      headers: {
+        'Authorization': `Bearer ${sessionData.session.access_token}`
+      }
+    });
+
+    const data = await res.json();
+    if (res.ok && data.success) {
+      return { success: true };
+    } else {
+      return { success: false, error: data.error || '刪除失敗' };
+    }
+  } catch (err: any) {
+    console.error('Failed to delete feedback:', err);
+    return { success: false, error: '網路錯誤' };
+  }
+}
+
 // =============================================
 // Wishlist (願望清單)
 // =============================================

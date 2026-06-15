@@ -27,6 +27,7 @@ import {
   CardContent,
   TextField,
   ListItemButton,
+  Fab,
 } from '@mui/material';
 import GoogleIcon from '@mui/icons-material/Google';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
@@ -74,6 +75,7 @@ export default function ProfilePage() {
   const { mode, setMode } = useThemeMode();
   const { t, locale, setLocale } = useLocale();
   const { region, setRegion, allRegions } = useRegion();
+  const router = useRouter();
   const supabase = createClient();
 
   // 編輯使用者 metadata
@@ -317,6 +319,7 @@ export default function ProfilePage() {
             {t(opt.labelKey)}
           </Button>
         ))}
+
       </Box>
     </Paper>
   );
@@ -435,6 +438,23 @@ export default function ProfilePage() {
         </Box>
 
         <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
+        
+        {/* 手機版排行榜懸浮按鈕 */}
+        <Fab
+          color="primary"
+          aria-label="leaderboard"
+          onClick={() => router.push(`/${locale}/leaderboard`)}
+          sx={{
+            position: 'fixed',
+            bottom: 80,
+            right: 16,
+            display: { xs: 'flex', md: 'none' },
+            boxShadow: '0 4px 12px rgba(74, 124, 89, 0.4)',
+            zIndex: 1000,
+          }}
+        >
+          <EmojiEventsIcon />
+        </Fab>
       </>
     );
   }
@@ -945,6 +965,23 @@ export default function ProfilePage() {
       </Box> {/* end content area */}
 
       <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
+      
+      {/* 手機版排行榜懸浮按鈕 */}
+      <Fab
+        color="primary"
+        aria-label="leaderboard"
+        onClick={() => router.push(`/${locale}/leaderboard`)}
+        sx={{
+          position: 'fixed',
+          bottom: 80,
+          right: 16,
+          display: { xs: 'flex', md: 'none' },
+          boxShadow: '0 4px 12px rgba(74, 124, 89, 0.4)',
+          zIndex: 1000,
+        }}
+      >
+        <EmojiEventsIcon />
+      </Fab>
     </Box>
   );
 }

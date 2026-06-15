@@ -18,7 +18,6 @@ import EmojiEventsOutlinedIcon from '@mui/icons-material/EmojiEventsOutlined';
 const NAV_ITEMS: { labelKey: TranslationKeys; icon: React.ReactElement; basePath: string }[] = [
   { labelKey: 'nav.radar', icon: <ExploreOutlinedIcon />, basePath: '/radar' },
   { labelKey: 'nav.explore', icon: <PhotoLibraryOutlinedIcon />, basePath: '/explore' },
-  { labelKey: 'nav.leaderboard', icon: <EmojiEventsOutlinedIcon />, basePath: '/leaderboard' },
   { labelKey: 'nav.profile', icon: <BackpackOutlinedIcon />, basePath: '/profile' },
 ];
 
