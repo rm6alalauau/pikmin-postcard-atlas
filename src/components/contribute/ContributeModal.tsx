@@ -19,6 +19,7 @@ import {
   CardMedia,
   Collapse,
   InputAdornment,
+  Divider,
 } from '@mui/material';
 import { TransitionProps } from '@mui/material/transitions';
 import CloseIcon from '@mui/icons-material/Close';
