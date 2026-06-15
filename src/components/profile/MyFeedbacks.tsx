@@ -243,7 +243,6 @@ export default function MyFeedbacks() {
               sx={{ width: '100%', maxHeight: '90vh', objectFit: 'contain', display: 'block' }}
             />
           )}
-          )}
         </Box>
       </Dialog>
 
