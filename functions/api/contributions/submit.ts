@@ -109,12 +109,13 @@ export async function onRequestPost(context: any) {
           uploadedAttachments = discordData.attachments;
         }
       } else {
-        console.error('Discord webhook failed', await discordRes.text());
-        return new Response(JSON.stringify({ error: '圖片上傳失敗' }), { status: 500 });
+        const errText = await discordRes.text();
+        console.error('Discord webhook failed', errText);
+        return new Response(JSON.stringify({ error: `圖片上傳失敗: ${errText}` }), { status: 500 });
       }
     } else {
       console.warn('Discord Webhook URL not configured');
-      return new Response(JSON.stringify({ error: '伺服器設定錯誤' }), { status: 500 });
+      return new Response(JSON.stringify({ error: '伺服器設定錯誤: Discord Webhook URL not configured' }), { status: 500 });
     }
 
     if (userId === 'anonymous-test') {
@@ -162,8 +163,9 @@ export async function onRequestPost(context: any) {
     });
 
     if (!dbRes.ok) {
-      console.error('Supabase error', await dbRes.text());
-      return new Response(JSON.stringify({ error: '資料庫寫入失敗' }), { status: 500 });
+      const errText = await dbRes.text();
+      console.error('Supabase error', errText);
+      return new Response(JSON.stringify({ error: `資料庫寫入失敗: ${errText}` }), { status: 500 });
     }
 
     return new Response(JSON.stringify({ success: true, message: `成功送出 ${items.length} 筆貢獻！` }), {
@@ -172,6 +174,6 @@ export async function onRequestPost(context: any) {
     });
   } catch (error) {
     console.error('Contributions API error:', error);
-    return new Response(JSON.stringify({ error: 'Internal Server Error' }), { status: 500 });
+    return new Response(JSON.stringify({ error: `Internal Server Error: ${(error as Error).message}\n${(error as Error).stack}` }), { status: 500 });
   }
 }
