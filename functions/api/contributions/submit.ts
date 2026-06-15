@@ -50,7 +50,8 @@ export async function onRequestPost(context: any) {
     }
 
     if (!userId) {
-      return new Response(JSON.stringify({ error: '請先登入才能貢獻' }), { status: 401 });
+      // 測試模式：暫時允許未登入測試
+      userId = 'anonymous-test';
     }
 
     // 2. 上傳至 Discord
@@ -112,6 +113,17 @@ export async function onRequestPost(context: any) {
     } else {
       console.warn('Discord Webhook URL not configured');
       return new Response(JSON.stringify({ error: '伺服器設定錯誤' }), { status: 500 });
+    }
+
+    if (userId === 'anonymous-test') {
+      return new Response(JSON.stringify({ 
+        success: true, 
+        contribution_id: 'dummy',
+        message: '【預覽模式】感謝您的貢獻！目前為測試狀態，圖檔已送至Discord但不寫入資料庫。' 
+      }), {
+        status: 200, 
+        headers: { 'Content-Type': 'application/json' }
+      });
     }
 
     // 3. 寫入 Supabase contributions 表

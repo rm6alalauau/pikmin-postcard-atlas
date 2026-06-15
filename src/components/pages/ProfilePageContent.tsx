@@ -409,6 +409,16 @@ export default function ProfilePage() {
         {/* Theme + Language + Region Selector (accessible without login) */}
         {renderSettingsBlock()}
 
+        {/* 測試模式：直接顯示排行榜 */}
+        <Paper elevation={0} sx={{ mt: 3, borderRadius: '24px', bgcolor: 'background.paper', border: 1, borderColor: 'divider', overflow: 'hidden', width: '100%' }}>
+          <Box sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <EmojiEventsIcon fontSize="small" color="action" />
+            <Typography variant="subtitle1" fontWeight={700}>貢獻排行榜 (預覽模式)</Typography>
+          </Box>
+          <Divider />
+          <ContributionLeaderboard />
+        </Paper>
+
           {/* 意見回饋按鈕 */}
           <Button
             variant="text"

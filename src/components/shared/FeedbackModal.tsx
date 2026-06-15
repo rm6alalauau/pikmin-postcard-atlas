@@ -23,6 +23,9 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import type { TranslationKeys } from '@/lib/i18n';
+import dynamic from 'next/dynamic';
+
+const ContributeModal = dynamic(() => import('@/components/contribute/ContributeModal'), { ssr: false });
 
 const SlideTransition = React.forwardRef(function Transition(
   props: TransitionProps & { children: React.ReactElement },
@@ -56,6 +59,8 @@ export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
   const [loading, setLoading] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, msg: '', severity: 'success' as 'success' | 'error' });
   const fileInputRef = useRef<HTMLInputElement>(null);
+  
+  const [isContributeOpen, setIsContributeOpen] = useState(false);
 
   const resetForm = () => {
     setType(FEEDBACK_TYPE_KEYS[0].value);
@@ -139,7 +144,7 @@ export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
   return (
     <>
       <Dialog
-        open={open}
+        open={open && !isContributeOpen}
         onClose={!loading ? handleClose : undefined}
         fullWidth
         maxWidth="sm"
@@ -184,8 +189,29 @@ export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
               ))}
             </TextField>
 
-            <TextField
-              label={t('feedback.content_label')}
+            {type === 'missing_postcard' ? (
+              <Box sx={{ textAlign: 'center', py: 4, bgcolor: 'action.hover', borderRadius: 3, mt: 1 }}>
+                <Typography variant="h6" color="text.primary" fontWeight={700} gutterBottom>
+                  使用社群貢獻系統回報
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 3, px: 2, lineHeight: 1.6 }}>
+                  回報缺漏明信片請前往社群貢獻系統。<br/>
+                  支援上傳多張截圖與標記座標，並可累積貢獻積分。
+                </Typography>
+                <Button 
+                  variant="contained" 
+                  size="large" 
+                  onClick={() => setIsContributeOpen(true)} 
+                  sx={{ borderRadius: 3, px: 4, fontWeight: 700 }}
+                  startIcon={<CloudUploadOutlinedIcon />}
+                >
+                  前往貢獻明信片
+                </Button>
+              </Box>
+            ) : (
+              <>
+                <TextField
+                  label={t('feedback.content_label')}
               placeholder={t('feedback.content_placeholder')}
               multiline
               rows={4}
@@ -270,27 +296,29 @@ export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
               )}
             </Box>
 
-            <TextField
-              label={t('feedback.email_label')}
-              placeholder={t('feedback.email_placeholder')}
-              type="email"
-              value={contactEmail}
-              onChange={(e) => setContactEmail(e.target.value)}
-              fullWidth
-              size="small"
-              disabled={loading}
-            />
+                <TextField
+                  label={t('feedback.email_label')}
+                  placeholder={t('feedback.email_placeholder')}
+                  type="email"
+                  value={contactEmail}
+                  onChange={(e) => setContactEmail(e.target.value)}
+                  fullWidth
+                  size="small"
+                  disabled={loading}
+                />
 
-            <Button
-              variant="contained"
-              size="large"
-              fullWidth
-              onClick={handleSubmit}
-              disabled={loading || !content.trim()}
-              sx={{ mt: 1, borderRadius: 3, fontWeight: 700, py: 1.5 }}
-            >
-              {loading ? <CircularProgress size={24} color="inherit" /> : t('feedback.submit')}
-            </Button>
+                <Button
+                  variant="contained"
+                  size="large"
+                  fullWidth
+                  onClick={handleSubmit}
+                  disabled={loading || !content.trim()}
+                  sx={{ mt: 1, borderRadius: 3, fontWeight: 700, py: 1.5 }}
+                >
+                  {loading ? <CircularProgress size={24} color="inherit" /> : t('feedback.submit')}
+                </Button>
+              </>
+            )}
           </Box>
         </DialogContent>
       </Dialog>
@@ -306,6 +334,16 @@ export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
           {snackbar.msg}
         </Alert>
       </Snackbar>
+
+      {isContributeOpen && (
+        <ContributeModal
+          open={isContributeOpen}
+          onClose={() => {
+            setIsContributeOpen(false);
+            handleClose();
+          }}
+        />
+      )}
     </>
   );
 }

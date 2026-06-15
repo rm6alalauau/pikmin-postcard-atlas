@@ -204,6 +204,7 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
     }
   };
 
+  /* 
   if (!session) {
     return (
       <Dialog open={open} onClose={handleClose} maxWidth="xs" fullWidth>
@@ -215,6 +216,7 @@ export default function ContributeModal({ open, onClose }: ContributeModalProps)
       </Dialog>
     );
   }
+  */
 
   const steps = ['選取地點', '明信片資訊', '上傳截圖'];
 
