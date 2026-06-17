@@ -177,7 +177,7 @@ const ko = {
   'my_contributions.status_rejected': '거절됨',
   'my_contributions.status_pending': '심사 중',
   'my_contributions.empty': '아직 공헌한 엽서가 없습니다',
-  'my_contributions.empty_hint': '"탐색" 또는 "레이더" 페이지로 이동하여 오른쪽 하단 버튼을 클릭하여 공헌을 시작하세요!',
+  'my_contributions.empty_hint': '아래의 "커뮤니티 피드백 및 제안"을 클릭하고 "누락된 엽서"를 선택하여 공헌을 시작하세요!',
   'my_contributions.reason': '이유: ',
 
   // === Regions ===

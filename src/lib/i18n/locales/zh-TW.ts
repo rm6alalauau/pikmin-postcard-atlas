@@ -176,7 +176,7 @@ const zhTW = {
   'my_contributions.status_rejected': '未通過',
   'my_contributions.status_pending': '審核中',
   'my_contributions.empty': '您還沒有貢獻過明信片',
-  'my_contributions.empty_hint': '前往「探索」或「雷達」頁面，點擊右下角按鈕開始貢獻！',
+  'my_contributions.empty_hint': '點擊下方的「社群回報與建議」，選擇「缺漏明信片」開始貢獻！',
   'my_contributions.reason': '原因：',
 
   // === Regions ===

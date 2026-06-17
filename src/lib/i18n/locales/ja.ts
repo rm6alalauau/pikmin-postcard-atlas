@@ -177,7 +177,7 @@ const ja = {
   'my_contributions.status_rejected': '却下',
   'my_contributions.status_pending': '審査中',
   'my_contributions.empty': 'まだポストカードを貢献していません',
-  'my_contributions.empty_hint': '「探索」または「レーダー」ページに移動し、右下のボタンをクリックして貢献を始めましょう！',
+  'my_contributions.empty_hint': '下の「報告・提案」をクリックし、「抜け漏れポストカード」を選択して貢献を始めましょう！',
   'my_contributions.reason': '理由：',
 
   // === Regions ===

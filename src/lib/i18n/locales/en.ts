@@ -177,7 +177,7 @@ const en = {
   'my_contributions.status_rejected': 'Rejected',
   'my_contributions.status_pending': 'Pending',
   'my_contributions.empty': 'You have not contributed any postcards yet',
-  'my_contributions.empty_hint': 'Go to the Explore or Radar page and click the button at the bottom right to start contributing!',
+  'my_contributions.empty_hint': 'Click "Feedback & Suggestions" below and select "Missing Postcards" to start contributing!',
   'my_contributions.reason': 'Reason: ',
 
   // === Regions ===
