@@ -171,6 +171,15 @@ const ja = {
   'my_feedbacks.delete_success': '報告が削除されました',
   'my_feedbacks.delete_error': '削除に失敗しました',
 
+  // === My Contributions ===
+  'my_contributions.title': '私の貢献記録',
+  'my_contributions.status_approved': '承認済み',
+  'my_contributions.status_rejected': '却下',
+  'my_contributions.status_pending': '審査中',
+  'my_contributions.empty': 'まだポストカードを貢献していません',
+  'my_contributions.empty_hint': '「探索」または「レーダー」ページに移動し、右下のボタンをクリックして貢献を始めましょう！',
+  'my_contributions.reason': '理由：',
+
   // === Regions ===
   'region.TW': '台湾',
   'region.JP': '日本',

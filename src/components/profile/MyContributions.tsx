@@ -17,8 +17,10 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
 import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
 import { fetchMyContributions, type Contribution } from '@/lib/supabase/api';
+import { useLocale } from '@/components/providers/LocaleProvider';
 
 export default function MyContributions() {
+  const { t, locale } = useLocale();
   const [contributions, setContributions] = useState<Contribution[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -32,11 +34,11 @@ export default function MyContributions() {
   const getStatusConfig = (status: string) => {
     switch (status) {
       case 'approved':
-        return { label: '已通過', color: 'success' as const, icon: <CheckCircleOutlineIcon fontSize="small" /> };
+        return { label: t('my_contributions.status_approved'), color: 'success' as const, icon: <CheckCircleOutlineIcon fontSize="small" /> };
       case 'rejected':
-        return { label: '未通過', color: 'error' as const, icon: <CancelOutlinedIcon fontSize="small" /> };
+        return { label: t('my_contributions.status_rejected'), color: 'error' as const, icon: <CancelOutlinedIcon fontSize="small" /> };
       default:
-        return { label: '審核中', color: 'warning' as const, icon: <HourglassEmptyIcon fontSize="small" /> };
+        return { label: t('my_contributions.status_pending'), color: 'warning' as const, icon: <HourglassEmptyIcon fontSize="small" /> };
     }
   };
 
@@ -52,10 +54,10 @@ export default function MyContributions() {
     return (
       <Box sx={{ py: 6, textAlign: 'center' }}>
         <Typography variant="body2" color="text.secondary">
-          您還沒有貢獻過明信片
+          {t('my_contributions.empty')}
         </Typography>
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-          前往「探索」或「雷達」頁面，點擊右下角按鈕開始貢獻！
+          {t('my_contributions.empty_hint')}
         </Typography>
       </Box>
     );
@@ -104,11 +106,11 @@ export default function MyContributions() {
                 secondary={
                   <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mt: 0.5 }}>
                     <Typography variant="caption" color="text.secondary">
-                      {new Date(contrib.created_at).toLocaleDateString('zh-TW')}
+                      {new Date(contrib.created_at).toLocaleDateString(locale === 'en' ? 'en-US' : locale === 'ja' ? 'ja-JP' : locale === 'ko' ? 'ko-KR' : 'zh-TW')}
                     </Typography>
                     {contrib.reject_reason && contrib.status === 'rejected' && (
                       <Typography variant="caption" color="error.main">
-                        原因：{contrib.reject_reason}
+                        {t('my_contributions.reason')}{contrib.reject_reason}
                       </Typography>
                     )}
                   </Box>

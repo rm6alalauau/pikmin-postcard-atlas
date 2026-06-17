@@ -170,6 +170,15 @@ const zhTW = {
   'my_feedbacks.delete_success': '回報單已刪除',
   'my_feedbacks.delete_error': '刪除失敗',
 
+  // === My Contributions ===
+  'my_contributions.title': '我的貢獻紀錄',
+  'my_contributions.status_approved': '已通過',
+  'my_contributions.status_rejected': '未通過',
+  'my_contributions.status_pending': '審核中',
+  'my_contributions.empty': '您還沒有貢獻過明信片',
+  'my_contributions.empty_hint': '前往「探索」或「雷達」頁面，點擊右下角按鈕開始貢獻！',
+  'my_contributions.reason': '原因：',
+
   // === Regions ===
   'region.TW': '台灣',
   'region.JP': '日本',

@@ -171,6 +171,15 @@ const ko = {
   'my_feedbacks.delete_success': '보고서가 삭제되었습니다',
   'my_feedbacks.delete_error': '삭제에 실패했습니다',
 
+  // === My Contributions ===
+  'my_contributions.title': '내 공헌 기록',
+  'my_contributions.status_approved': '승인됨',
+  'my_contributions.status_rejected': '거절됨',
+  'my_contributions.status_pending': '심사 중',
+  'my_contributions.empty': '아직 공헌한 엽서가 없습니다',
+  'my_contributions.empty_hint': '"탐색" 또는 "레이더" 페이지로 이동하여 오른쪽 하단 버튼을 클릭하여 공헌을 시작하세요!',
+  'my_contributions.reason': '이유: ',
+
   // === Regions ===
   'region.TW': '대만',
   'region.JP': '일본',

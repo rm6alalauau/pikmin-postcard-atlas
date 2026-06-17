@@ -885,7 +885,7 @@ export default function ProfilePage() {
           <Box sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 0.5 }}>
             <AddLocationAltIcon fontSize="small" color="action" />
             <Typography variant="subtitle1" fontWeight={700}>
-              我的貢獻紀錄
+              {t('my_contributions.title')}
             </Typography>
           </Box>
           <Divider />

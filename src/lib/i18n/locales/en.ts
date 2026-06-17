@@ -171,6 +171,15 @@ const en = {
   'my_feedbacks.delete_success': 'Report deleted successfully',
   'my_feedbacks.delete_error': 'Failed to delete report',
 
+  // === My Contributions ===
+  'my_contributions.title': 'My Contributions',
+  'my_contributions.status_approved': 'Approved',
+  'my_contributions.status_rejected': 'Rejected',
+  'my_contributions.status_pending': 'Pending',
+  'my_contributions.empty': 'You have not contributed any postcards yet',
+  'my_contributions.empty_hint': 'Go to the Explore or Radar page and click the button at the bottom right to start contributing!',
+  'my_contributions.reason': 'Reason: ',
+
   // === Regions ===
   'region.TW': 'Taiwan',
   'region.JP': 'Japan',
