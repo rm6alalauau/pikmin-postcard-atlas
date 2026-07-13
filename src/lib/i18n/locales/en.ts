@@ -48,6 +48,8 @@ const en = {
   'explore.all_subregions': 'All Areas',
   'explore.no_results_title': 'No matching postcards found',
   'explore.no_results_subtitle': 'Try shuffling or changing the filters!',
+  'explore.no_local_data_title': 'Postcard data has not been downloaded',
+  'explore.no_local_data_subtitle': 'Download this region’s offline data to start exploring.',
   'explore.region_label': 'Region',
 
   // === Profile Page ===

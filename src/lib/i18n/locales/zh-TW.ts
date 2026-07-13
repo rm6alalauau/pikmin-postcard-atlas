@@ -47,6 +47,8 @@ const zhTW = {
   'explore.all_subregions': '所有地區',
   'explore.no_results_title': '找不到符合條件的明信片',
   'explore.no_results_subtitle': '試試其他隨機結果，或更改篩選條件吧！',
+  'explore.no_local_data_title': '尚未下載此地區的明信片資料',
+  'explore.no_local_data_subtitle': '請先下載離線資料，完成後就能探索這個地區。',
   'explore.region_label': '地區',
 
   // === Profile Page ===

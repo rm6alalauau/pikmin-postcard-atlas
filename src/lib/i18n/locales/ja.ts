@@ -48,6 +48,8 @@ const ja = {
   'explore.all_subregions': 'すべてのエリア',
   'explore.no_results_title': '条件に合うポストカードが見つかりません',
   'explore.no_results_subtitle': '別の条件やシャッフルを試してみてください！',
+  'explore.no_local_data_title': 'この地域のポストカードデータが未ダウンロードです',
+  'explore.no_local_data_subtitle': 'オフラインデータをダウンロードすると、この地域を探索できます。',
   'explore.region_label': '地域',
 
   // === Profile Page ===

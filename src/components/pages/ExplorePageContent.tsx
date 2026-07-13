@@ -28,7 +28,7 @@ import PublicIcon from '@mui/icons-material/Public';
 import StorageOutlinedIcon from '@mui/icons-material/StorageOutlined';
 import { fetchTrendingPostcards } from '@/lib/supabase/api';
 import { fetchRandomPostcards, fetchAllTags, fetchPostcardByGuid, searchPostcards } from '@/lib/localPostcardAPI';
-import { LOCAL_DATA_CHANGED_EVENT } from '@/lib/dataSyncManager';
+import { getDownloadedCountries, LOCAL_DATA_CHANGED_EVENT } from '@/lib/dataSyncManager';
 import { cardUrl } from '@/lib/imageUtils';
 import { getSubRegionFromCoords, getSubRegionBoundingBox, getSubRegionNames, getSubRegionNameKey, REGION_GROUPS } from '@/lib/regions';
 import { useRegion } from '@/components/providers/RegionProvider';
@@ -90,6 +90,7 @@ function ExplorePageContent() {
   const [paramsReady, setParamsReady] = useState(false);
   const [dataModalOpen, setDataModalOpen] = useState(false);
   const [localDataRevision, setLocalDataRevision] = useState(0);
+  const [downloadedCountryCodes, setDownloadedCountryCodes] = useState<Set<string> | null>(null);
 
   const [searchInput, setSearchInput] = useState('');
   const [exactMatch, setExactMatch] = useState(false);
@@ -130,6 +131,21 @@ function ExplorePageContent() {
     window.addEventListener(LOCAL_DATA_CHANGED_EVENT, handleDataChange);
     return () => window.removeEventListener(LOCAL_DATA_CHANGED_EVENT, handleDataChange);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    getDownloadedCountries()
+      .then((countries) => {
+        if (active) setDownloadedCountryCodes(new Set(countries.map((country) => country.key)));
+      })
+      .catch((error) => {
+        console.error('Failed to read downloaded countries:', error);
+        if (active) setDownloadedCountryCodes(new Set());
+      });
+    return () => {
+      active = false;
+    };
+  }, [localDataRevision]);
 
   // Check URL parameters
   useEffect(() => {
@@ -297,7 +313,8 @@ function ExplorePageContent() {
             sx={{
               width: '100%',
               minWidth: 0,
-              borderRadius: 4,
+              height: 32,
+              borderRadius: '16px',
               whiteSpace: 'nowrap',
               fontSize: { xs: '0.68rem', sm: '0.8125rem' },
               '& .MuiButton-startIcon': { mr: 0.5 },
@@ -635,10 +652,14 @@ function ExplorePageContent() {
       {!loading && allPostcards.length === 0 && (
         <Box sx={{ textAlign: 'center', py: 8 }}>
           <Typography variant="h6" sx={{ mb: 1 }}>
-            {t('explore.no_results_title')}
+            {downloadedCountryCodes && !downloadedCountryCodes.has(region) && !trendingMode
+              ? t('explore.no_local_data_title')
+              : t('explore.no_results_title')}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {t('explore.no_results_subtitle')}
+            {downloadedCountryCodes && !downloadedCountryCodes.has(region) && !trendingMode
+              ? t('explore.no_local_data_subtitle')
+              : t('explore.no_results_subtitle')}
           </Typography>
           <Button
             variant="outlined"

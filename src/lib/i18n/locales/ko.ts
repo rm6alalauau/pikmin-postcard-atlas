@@ -48,6 +48,8 @@ const ko = {
   'explore.all_subregions': '모든 지역',
   'explore.no_results_title': '조건에 맞는 엽서가 없습니다',
   'explore.no_results_subtitle': '다른 랜덤 결과를 시도하거나 필터를 변경해보세요!',
+  'explore.no_local_data_title': '이 지역의 엽서 데이터를 다운로드하지 않았습니다',
+  'explore.no_local_data_subtitle': '오프라인 데이터를 다운로드하면 이 지역을 탐색할 수 있습니다.',
   'explore.region_label': '지역',
 
   // === Profile Page ===
