@@ -448,6 +448,8 @@ const zhTW = {
   'data.refresh': '重新整理',
   'data.attempt': '嘗試',
   'data.update_available': '有新版本',
+  'data.downloaded': '已下載到此裝置',
+  'data.available': '可下載',
   'data.no_countries': '目前沒有可下載的國家資料。',
 };
 

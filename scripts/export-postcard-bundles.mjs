@@ -59,13 +59,30 @@ async function findCsvFiles() {
       const path = join(currentDirectory, entry.name);
       if (entry.isDirectory()) {
         await visit(path);
-      } else if (entry.isFile() && entry.name.toLowerCase() === 'portals.csv') {
+      } else if (
+        entry.isFile()
+        && ['portals.csv', 'portals_filtered.csv'].includes(entry.name.toLowerCase())
+      ) {
         directoryFiles.push(path);
       }
     }
   };
   await visit(directoryPath);
-  return [...explicitFiles, ...directoryFiles].sort();
+
+  const hasFilteredTaiwanCsv = directoryFiles.some(
+    (path) => inferCountryCode(path) === 'TW' && basename(path).toLowerCase() === 'portals_filtered.csv',
+  );
+  const selectedDirectoryFiles = directoryFiles.filter((path) => {
+    const name = basename(path).toLowerCase();
+    const countryCode = inferCountryCode(path);
+    if (name === 'portals_filtered.csv') return countryCode === 'TW';
+    return !(countryCode === 'TW' && hasFilteredTaiwanCsv);
+  });
+
+  if (hasFilteredTaiwanCsv) {
+    process.stdout.write('Taiwan: using portals_filtered.csv as the canonical CSV source\n');
+  }
+  return [...explicitFiles, ...selectedDirectoryFiles].sort();
 }
 
 const DIRECTORY_COUNTRY_CODES = {
@@ -170,7 +187,24 @@ function createBundleWriter(countryCode) {
   const output = createWriteStream(temporaryPath);
   const gzip = createGzip({ level: 9 });
   gzip.pipe(output);
-  return { countryCode, finalPath, temporaryPath, output, gzip, count: 0, csvCount: 0, mergedCount: 0 };
+  return {
+    countryCode,
+    finalPath,
+    temporaryPath,
+    output,
+    gzip,
+    count: 0,
+    csvCount: 0,
+    mergedCount: 0,
+    seenGuids: new Set(),
+    skipped: {
+      duplicateGuid: 0,
+      missingRequired: 0,
+      invalidCoordinates: 0,
+      invalidEncoding: 0,
+      countryMismatch: 0,
+    },
+  };
 }
 
 async function writeBundleRow(writer, row, source) {
@@ -178,6 +212,54 @@ async function writeBundleRow(writer, row, source) {
   writer.count += 1;
   if (source === 'csv') writer.csvCount += 1;
   if (source === 'supabase') writer.mergedCount += 1;
+}
+
+async function writeValidatedCsvRow(writer, row, expectedCountryCode, manualCandidates) {
+  const countryCode = String(row.country_code || expectedCountryCode).trim().toUpperCase();
+  if (countryCode !== expectedCountryCode) {
+    writer.skipped.countryMismatch += 1;
+    return;
+  }
+
+  const guid = String(row.guid ?? '').trim();
+  const name = String(row.name ?? '').trim();
+  const latitude = Number(row.latitude);
+  const longitude = Number(row.longitude);
+  if (!guid || !name) {
+    writer.skipped.missingRequired += 1;
+    return;
+  }
+  if (
+    !Number.isFinite(latitude)
+    || !Number.isFinite(longitude)
+    || latitude < -90
+    || latitude > 90
+    || longitude < -180
+    || longitude > 180
+  ) {
+    writer.skipped.invalidCoordinates += 1;
+    return;
+  }
+  if (Object.values(row).some((value) => String(value ?? '').includes('\uFFFD'))) {
+    writer.skipped.invalidEncoding += 1;
+    return;
+  }
+  if (writer.seenGuids.has(guid)) {
+    writer.skipped.duplicateGuid += 1;
+    return;
+  }
+
+  writer.seenGuids.add(guid);
+  manualCandidates?.delete(guid);
+  await writeBundleRow(writer, {
+    guid,
+    name,
+    latitude,
+    longitude,
+    image_url: row.image_url ?? '',
+    tags: parseCsvTags(row.tags),
+    sub_region: classifySubRegion(countryCode, latitude, longitude),
+  }, 'csv');
 }
 
 async function finishBundle(writer) {
@@ -191,6 +273,12 @@ async function finishBundle(writer) {
       (writer.csvCount ? ` (${writer.csvCount.toLocaleString()} CSV + ${writer.mergedCount.toLocaleString()} Supabase)` : '') +
       ` · ${(fileStats.size / 1024 / 1024).toFixed(1)} MB\n`,
   );
+  const skippedEntries = Object.entries(writer.skipped).filter(([, count]) => count > 0);
+  if (skippedEntries.length > 0) {
+    process.stdout.write(
+      `  skipped: ${skippedEntries.map(([reason, count]) => `${reason}=${count.toLocaleString()}`).join(', ')}\n`,
+    );
+  }
   return {
     url: `./${writer.countryCode}.ndjson.gz`,
     count: writer.count,
@@ -241,67 +329,57 @@ async function exportFromCsv(baseUrl, serviceKey, countries, csvFiles) {
   for (const row of manualRows) manualCandidates.get(row.country_code)?.set(row.guid, row);
   process.stdout.write(`Supabase: found ${manualRows.length.toLocaleString()} manual_ postcards in TW/JP\n`);
 
-  const writers = new Map();
-  const writerFor = (countryCode) => {
-    let writer = writers.get(countryCode);
-    if (!writer) {
-      writer = createBundleWriter(countryCode);
-      writers.set(countryCode, writer);
+  const filesByCountry = new Map();
+  for (const csvFile of csvFiles) {
+    const countryCode = inferCountryCode(csvFile) || fallbackCountry;
+    if (!countryCode) {
+      throw new Error(`Cannot infer the country for ${csvFile}; pass --countries=XX when using a standalone CSV`);
     }
-    return writer;
-  };
+    if (!countrySet.has(countryCode)) continue;
+    const files = filesByCountry.get(countryCode) ?? [];
+    files.push(csvFile);
+    filesByCountry.set(countryCode, files);
+  }
 
-  try {
-    for (const csvFile of csvFiles) {
-      const fileCountry = inferCountryCode(csvFile);
-      if (fileCountry && !countrySet.has(fileCountry)) continue;
-      process.stdout.write(`Reading ${csvFile}\n`);
-      for await (const row of csvStream(csvFile)) {
-        const countryCode = String(row.country_code || fileCountry || fallbackCountry).trim().toUpperCase();
-        if (!countrySet.has(countryCode)) continue;
-        const latitude = Number(row.latitude);
-        const longitude = Number(row.longitude);
-        if (!row.guid || !row.name || !Number.isFinite(latitude) || !Number.isFinite(longitude)) continue;
-        manualCandidates.get(countryCode)?.delete(row.guid);
-        await writeBundleRow(writerFor(countryCode), {
-          guid: row.guid,
-          name: row.name,
-          latitude,
-          longitude,
-          image_url: row.image_url ?? '',
-          tags: parseCsvTags(row.tags),
-          sub_region: classifySubRegion(countryCode, latitude, longitude),
-        }, 'csv');
-      }
-    }
+  if (explicitCountries) {
+    const missingCsv = countries.filter((countryCode) => !filesByCountry.has(countryCode));
+    if (missingCsv.length) throw new Error(`No CSV source found for: ${missingCsv.join(', ')}`);
+  }
 
-    if (explicitCountries) {
-      const missingCsv = countries.filter((countryCode) => !writers.has(countryCode));
-      if (missingCsv.length) throw new Error(`No CSV records found for: ${missingCsv.join(', ')}`);
-    }
-
-    for (const [countryCode, candidates] of manualCandidates) {
-      const writer = writers.get(countryCode);
-      if (!writer) continue;
-      for (const row of candidates.values()) {
-        if (!row.sub_region) {
-          row.sub_region = classifySubRegion(countryCode, row.latitude, row.longitude);
+  const entries = {};
+  for (const countryCode of countries) {
+    const files = filesByCountry.get(countryCode);
+    if (!files) continue;
+    const writer = createBundleWriter(countryCode);
+    try {
+      for (const csvFile of files) {
+        process.stdout.write(`Reading ${csvFile}\n`);
+        for await (const row of csvStream(csvFile)) {
+          await writeValidatedCsvRow(writer, row, countryCode, manualCandidates.get(countryCode));
         }
-        await writeBundleRow(writer, row, 'supabase');
       }
-    }
 
-    const entries = {};
-    for (const [countryCode, writer] of writers) entries[countryCode] = await finishBundle(writer);
-    return entries;
-  } catch (error) {
-    for (const writer of writers.values()) {
+      const candidates = manualCandidates.get(countryCode);
+      if (candidates) {
+        for (const row of candidates.values()) {
+          if (writer.seenGuids.has(row.guid)) continue;
+          writer.seenGuids.add(row.guid);
+          await writeBundleRow(writer, {
+            ...row,
+            sub_region: row.sub_region || classifySubRegion(countryCode, row.latitude, row.longitude),
+          }, 'supabase');
+        }
+      }
+
+      entries[countryCode] = await finishBundle(writer);
+    } catch (error) {
       writer.gzip.destroy();
       writer.output.destroy();
       await rm(writer.temporaryPath, { force: true });
+      throw error;
     }
-    throw error;
   }
+  return entries;
 }
 
 await loadEnvFile(resolve('.env.local'));

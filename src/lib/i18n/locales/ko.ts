@@ -450,6 +450,8 @@ const ko = {
   'data.refresh': '새로고침',
   'data.attempt': '시도',
   'data.update_available': '업데이트 있음',
+  'data.downloaded': '이 기기에 다운로드됨',
+  'data.available': '다운로드 가능',
   'data.no_countries': '현재 다운로드 가능한 국가 데이터가 없습니다.',
 };
 

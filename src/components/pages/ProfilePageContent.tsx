@@ -50,6 +50,7 @@ import { fetchUserPostcards, toggleHolderActive, removeHolder, fetchUserWishlist
 import { thumbnailUrl } from '@/lib/imageUtils';
 import PostcardDetailModal from '@/components/shared/PostcardDetailModal';
 import FeedbackModal from '@/components/shared/FeedbackModal';
+import CountryDataControls from '@/components/shared/CountryDataControls';
 import MyFeedbacks from '@/components/profile/MyFeedbacks';
 import MyContributions from '@/components/profile/MyContributions';
 import { useLocale } from '@/components/providers/LocaleProvider';
@@ -252,6 +253,8 @@ export default function ProfilePage() {
           </Box>
         );
       })}
+
+      <CountryDataControls countryCode={region} />
 
       <Divider sx={{ my: 2 }} />
 

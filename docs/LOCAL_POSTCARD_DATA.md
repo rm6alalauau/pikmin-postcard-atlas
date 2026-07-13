@@ -17,7 +17,7 @@ SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 npm run data:export -- --csv-dir="D:\postcard-csv"
 ```
 
-`--csv-dir` 會遞迴尋找各國子資料夾中的 `portals.csv`；同資料夾內的 `portals_filtered.csv`、JSONL、快取與進度檔不會被加入。CSV 沒有 `country_code` 時，會依 `taiwan`、`japan`、`south_korea` 等資料夾名稱推斷。
+`--csv-dir` 會遞迴尋找各國子資料夾中的 `portals.csv`。台灣資料夾若同時存在 `portals_filtered.csv`，會以它作為唯一正式來源並忽略同層的 `portals.csv`；其他國家的 filtered 檔、JSONL、快取與進度檔不會被加入。CSV 沒有 `country_code` 時，會依 `taiwan`、`japan`、`south_korea` 等資料夾名稱推斷。
 
 也可以指定一個或多個 CSV；若只匯出單一國家，可一併指定國家代碼：
 
@@ -25,7 +25,7 @@ npm run data:export -- --csv-dir="D:\postcard-csv"
 npm run data:export -- --csv="D:\postcard-csv\GB.csv" --countries=GB
 ```
 
-CSV 模式會先使用專案現有的地理分類規則補上 `sub_region`，並從 Supabase 合併台灣、日本中 GUID 以 `manual_` 開頭的人工新增明信片。若某筆人工資料已經手動加入 CSV，匯出器會用 GUID 去重，不會重複輸出；Supabase 資料本身沒有 `sub_region` 時也會在匯出階段補上。
+CSV 模式會先使用專案現有的地理分類規則補上 `sub_region`，並從 Supabase 合併台灣、日本中 GUID 以 `manual_` 開頭的人工新增明信片。台灣、日本、韓國、馬來西亞、新加坡、希臘與冰島使用 GADM 多邊形判定；其餘國家維持專案既有的中心點分類規則。匯出器會按國家逐一處理並以 GUID 去重，也會略過空 GUID／名稱、越界座標與含無效 UTF-8 替代字元的紀錄；manifest 筆數因此就是前端能實際匯入的唯一有效筆數。若某筆人工資料已經手動加入 CSV，也不會重複輸出；Supabase 資料本身沒有 `sub_region` 時會在匯出階段補上。
 
 人工資料查詢使用以下主鍵索引範圍，不會掃描完整 `postcards` 表：
 

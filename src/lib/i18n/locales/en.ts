@@ -450,6 +450,8 @@ const en = {
   'data.refresh': 'Refresh',
   'data.attempt': 'Attempt',
   'data.update_available': 'Update available',
+  'data.downloaded': 'Downloaded to this device',
+  'data.available': 'Available to download',
   'data.no_countries': 'No country data is currently available.',
 };
 

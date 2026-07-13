@@ -450,6 +450,8 @@ const ja = {
   'data.refresh': '再読み込み',
   'data.attempt': '試行',
   'data.update_available': '更新あり',
+  'data.downloaded': 'この端末にダウンロード済み',
+  'data.available': 'ダウンロード可能',
   'data.no_countries': '現在ダウンロード可能な国データはありません。',
 };
 

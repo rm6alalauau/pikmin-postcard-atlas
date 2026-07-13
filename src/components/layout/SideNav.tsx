@@ -25,13 +25,11 @@ import DarkModeOutlinedIcon from '@mui/icons-material/DarkModeOutlined';
 import LightModeOutlinedIcon from '@mui/icons-material/LightModeOutlined';
 import SettingsBrightnessIcon from '@mui/icons-material/SettingsBrightness';
 import LiveHelpOutlinedIcon from '@mui/icons-material/LiveHelpOutlined';
-import StorageOutlinedIcon from '@mui/icons-material/StorageOutlined';
 import { useThemeMode } from '@/components/providers/ThemeProvider';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import type { ThemeMode } from '@/types';
 import type { TranslationKeys } from '@/lib/i18n';
 import FeedbackModal from '@/components/shared/FeedbackModal';
-import DataDownloadModal from '@/components/shared/DataDownloadModal';
 
 const NAV_ITEMS: { labelKey: TranslationKeys; icon: React.ReactElement; basePath: string }[] = [
   { labelKey: 'nav.radar_full', icon: <ExploreOutlinedIcon />, basePath: '/radar' },
@@ -60,7 +58,6 @@ export default function SideNav({ expanded, onToggle }: SideNavProps) {
   const { mode, setMode } = useThemeMode();
   const { locale, t } = useLocale();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [dataOpen, setDataOpen] = useState(false);
 
   const width = expanded ? DRAWER_WIDTH : RAIL_WIDTH;
 
@@ -162,26 +159,6 @@ export default function SideNav({ expanded, onToggle }: SideNavProps) {
             </ListItem>
           );
         })}
-
-        <ListItem disablePadding sx={{ mb: 0.5 }}>
-          <Tooltip title={expanded ? '' : t('data.manage')} placement="right" arrow>
-            <ListItemButton
-              onClick={() => setDataOpen(true)}
-              sx={{
-                mx: 1,
-                borderRadius: 3,
-                minHeight: 48,
-                justifyContent: expanded ? 'flex-start' : 'center',
-                px: expanded ? 2 : 1,
-              }}
-            >
-              <ListItemIcon sx={{ minWidth: 0, mr: expanded ? 2 : 0, justifyContent: 'center' }}>
-                <StorageOutlinedIcon />
-              </ListItemIcon>
-              {expanded && <ListItemText primary={t('data.manage')} />}
-            </ListItemButton>
-          </Tooltip>
-        </ListItem>
 
         {/* 意見回饋按鈕 */}
         <ListItem disablePadding sx={{ mt: 'auto', mb: 0.5 }}>
@@ -290,7 +267,6 @@ export default function SideNav({ expanded, onToggle }: SideNavProps) {
       </Box>
 
       <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
-      <DataDownloadModal open={dataOpen} onClose={() => setDataOpen(false)} />
     </Box>
   );
 }

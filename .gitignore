@@ -52,6 +52,10 @@ portals.csv
 # wrangler
 .wrangler/
 
+# python cache
+__pycache__/
+*.py[cod]
+
 # scratch / one-off scripts
 scratch_my.js
 jwt-test.js

@@ -15,6 +15,7 @@ import {
   InputAdornment,
   IconButton,
   Button,
+  Stack,
 } from '@mui/material';
 import Masonry from 'react-masonry-css';
 import WhatshotIcon from '@mui/icons-material/Whatshot';
@@ -264,8 +265,8 @@ function ExplorePageContent() {
   return (
     <Box sx={{ p: { xs: 2, sm: 3 }, maxWidth: 1200, mx: 'auto', overflow: 'hidden' }}>
       {/* Header */}
-      <Box sx={{ mb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
-        <Box>
+      <Box sx={{ mb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
+        <Box sx={{ minWidth: 0 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
             <PhotoLibraryOutlinedIcon sx={{ fontSize: 32, color: '#C17B50' }} />
             <Typography
@@ -279,23 +280,32 @@ function ExplorePageContent() {
             {t('explore.subtitle')}
           </Typography>
         </Box>
-        <Button
-          variant="outlined"
-          size="small"
-          startIcon={<StorageOutlinedIcon />}
-          onClick={() => setDataModalOpen(true)}
-          sx={{ flexShrink: 0 }}
-        >
-          {t('data.manage')}
-        </Button>
-        <Chip
-          icon={<ShuffleIcon />}
-          label={t('explore.shuffle')}
-          onClick={handleShuffle}
-          disabled={loading || shuffleCooldown}
-          variant="outlined"
-          sx={{ flexShrink: 0 }}
-        />
+        <Stack spacing={0.75} sx={{ flexShrink: 0, width: { xs: 112, sm: 124 } }}>
+          <Chip
+            icon={<ShuffleIcon />}
+            label={t('explore.shuffle')}
+            onClick={handleShuffle}
+            disabled={loading || shuffleCooldown}
+            variant="outlined"
+            sx={{ width: '100%' }}
+          />
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<StorageOutlinedIcon />}
+            onClick={() => setDataModalOpen(true)}
+            sx={{
+              width: '100%',
+              minWidth: 0,
+              borderRadius: 4,
+              whiteSpace: 'nowrap',
+              fontSize: { xs: '0.68rem', sm: '0.8125rem' },
+              '& .MuiButton-startIcon': { mr: 0.5 },
+            }}
+          >
+            {t('data.manage')}
+          </Button>
+        </Stack>
       </Box>
 
       {/* 區域選擇器 (Region Picker) */}
@@ -627,9 +637,18 @@ function ExplorePageContent() {
           <Typography variant="h6" sx={{ mb: 1 }}>
             {t('explore.no_results_title')}
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {t('explore.no_results_subtitle')}
           </Typography>
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<StorageOutlinedIcon />}
+            onClick={() => setDataModalOpen(true)}
+            sx={{ borderRadius: 4 }}
+          >
+            {t('data.manage')}
+          </Button>
         </Box>
       )}
 
