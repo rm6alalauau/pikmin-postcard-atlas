@@ -281,7 +281,16 @@ function ExplorePageContent() {
   return (
     <Box sx={{ p: { xs: 2, sm: 3 }, maxWidth: 1200, mx: 'auto', overflow: 'hidden' }}>
       {/* Header */}
-      <Box sx={{ mb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
+      <Box
+        sx={{
+          mb: 2,
+          display: 'flex',
+          flexDirection: { xs: 'column', sm: 'row' },
+          alignItems: { xs: 'stretch', sm: 'center' },
+          justifyContent: 'space-between',
+          gap: 1.5,
+        }}
+      >
         <Box sx={{ minWidth: 0 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
             <PhotoLibraryOutlinedIcon sx={{ fontSize: 32, color: '#C17B50' }} />
@@ -296,7 +305,14 @@ function ExplorePageContent() {
             {t('explore.subtitle')}
           </Typography>
         </Box>
-        <Stack spacing={0.75} sx={{ flexShrink: 0, width: { xs: 112, sm: 124 } }}>
+        <Stack
+          spacing={0.75}
+          sx={{
+            flexShrink: 0,
+            width: { xs: 112, sm: 124 },
+            alignSelf: { xs: 'flex-end', sm: 'center' },
+          }}
+        >
           <Chip
             icon={<ShuffleIcon />}
             label={t('explore.shuffle')}
