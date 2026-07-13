@@ -34,7 +34,9 @@ import PlaceIcon from '@mui/icons-material/Place';
 import CloseIcon from '@mui/icons-material/Close';
 import type { Postcard, ViewMode } from '@/types';
 import { formatDistance } from '@/lib/mockData';
-import { fetchNearbyPostcards, haversineMeters } from '@/lib/supabase/api';
+import { fetchNearbyPostcards } from '@/lib/localPostcardAPI';
+import { haversineMeters } from '@/lib/geoUtils';
+import { LOCAL_DATA_CHANGED_EVENT } from '@/lib/dataSyncManager';
 import { thumbnailUrl } from '@/lib/imageUtils';
 import PostcardDetailModal from '@/components/shared/PostcardDetailModal';
 import { useLocale } from '@/components/providers/LocaleProvider';
@@ -99,6 +101,15 @@ export default function RadarPage() {
 
     const savedRadius = localStorage.getItem('pikmin-radar-radius');
     if (savedRadius) setRadius(Number(savedRadius));
+  }, []);
+
+  useEffect(() => {
+    const handleDataChange = () => {
+      setAllCachedPostcards([]);
+      setRefreshTrigger((value) => value + 1);
+    };
+    window.addEventListener(LOCAL_DATA_CHANGED_EVENT, handleDataChange);
+    return () => window.removeEventListener(LOCAL_DATA_CHANGED_EVENT, handleDataChange);
   }, []);
 
   const refreshLocation = () => {

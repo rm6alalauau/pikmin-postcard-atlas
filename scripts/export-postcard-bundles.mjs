@@ -1,0 +1,334 @@
+import { createHash } from 'node:crypto';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { once } from 'node:events';
+import { basename, dirname, join, resolve } from 'node:path';
+import { createGzip } from 'node:zlib';
+import csv from 'csv-parser';
+import { classifySubRegion } from '../import_csv.mjs';
+
+const SUPPORTED_COUNTRIES = ['TW', 'JP', 'HK', 'KR', 'MY', 'SG', 'TH', 'VN', 'EG', 'GR', 'IS', 'BR', 'GB'];
+const PAGE_SIZE = 1_000;
+const OUTPUT_DIRECTORY = resolve('dist/postcard-data');
+
+async function loadEnvFile(path) {
+  try {
+    const content = await readFile(path, 'utf8');
+    for (const line of content.split(/\r?\n/)) {
+      const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+      if (!match || process.env[match[1]]) continue;
+      let value = match[2];
+      if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+        value = value.slice(1, -1);
+      }
+      process.env[match[1]] = value;
+    }
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
+  }
+}
+
+function argumentValue(name) {
+  const prefix = `--${name}=`;
+  return process.argv.find((value) => value.startsWith(prefix))?.slice(prefix.length);
+}
+
+function argumentValues(name) {
+  const prefix = `--${name}=`;
+  return process.argv.filter((value) => value.startsWith(prefix)).map((value) => value.slice(prefix.length));
+}
+
+function parseCountries() {
+  const argument = argumentValue('countries');
+  if (!argument) return SUPPORTED_COUNTRIES;
+  const countries = argument.split(',').map((value) => value.trim().toUpperCase()).filter(Boolean);
+  const unsupported = countries.filter((code) => !SUPPORTED_COUNTRIES.includes(code));
+  if (unsupported.length) throw new Error(`Unsupported country codes: ${unsupported.join(', ')}`);
+  return countries;
+}
+
+async function findCsvFiles() {
+  const explicitFiles = argumentValues('csv').map((path) => resolve(path));
+  const directory = argumentValue('csv-dir');
+  if (!directory) return explicitFiles;
+  const directoryPath = resolve(directory);
+  const directoryFiles = [];
+  const visit = async (currentDirectory) => {
+    const entries = await readdir(currentDirectory, { withFileTypes: true });
+    for (const entry of entries) {
+      const path = join(currentDirectory, entry.name);
+      if (entry.isDirectory()) {
+        await visit(path);
+      } else if (entry.isFile() && entry.name.toLowerCase() === 'portals.csv') {
+        directoryFiles.push(path);
+      }
+    }
+  };
+  await visit(directoryPath);
+  return [...explicitFiles, ...directoryFiles].sort();
+}
+
+const DIRECTORY_COUNTRY_CODES = {
+  brazil: 'BR',
+  egypt: 'EG',
+  greece: 'GR',
+  hong_kong: 'HK',
+  iceland: 'IS',
+  indonesia: 'ID',
+  japan: 'JP',
+  malaysia: 'MY',
+  singapore: 'SG',
+  south_korea: 'KR',
+  taiwan: 'TW',
+  thailand: 'TH',
+  uk: 'GB',
+  vietnam: 'VN',
+};
+
+function inferCountryCode(csvFile) {
+  const directoryName = basename(dirname(csvFile)).toLowerCase();
+  return DIRECTORY_COUNTRY_CODES[directoryName] ?? '';
+}
+
+async function sha256(path) {
+  const hash = createHash('sha256');
+  const stream = createReadStream(path);
+  stream.on('data', (chunk) => hash.update(chunk));
+  await once(stream, 'end');
+  return hash.digest('hex');
+}
+
+function compact(row) {
+  return {
+    g: row.guid,
+    n: row.name,
+    la: row.latitude,
+    ln: row.longitude,
+    i: row.image_url ?? '',
+    t: row.tags ?? [],
+    s: row.sub_region ?? undefined,
+  };
+}
+
+function parseCsvTags(value) {
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value);
+    if (Array.isArray(parsed)) return parsed.map(String);
+  } catch {
+    // Older CSVs do not contain tags; a simple pipe-separated value is also accepted.
+  }
+  return value.split('|').map((tag) => tag.trim()).filter(Boolean);
+}
+
+function supabaseHeaders(serviceKey) {
+  return {
+    apikey: serviceKey,
+    Authorization: `Bearer ${serviceKey}`,
+    Accept: 'application/json',
+  };
+}
+
+async function fetchSupabasePage(baseUrl, serviceKey, countryCode, lastGuid) {
+  const params = new URLSearchParams({
+    select: 'guid,name,latitude,longitude,image_url,tags,sub_region',
+    country_code: `eq.${countryCode}`,
+    order: 'guid.asc',
+    limit: String(PAGE_SIZE),
+  });
+  if (lastGuid) params.set('guid', `gt.${lastGuid}`);
+  const response = await fetch(`${baseUrl}/rest/v1/postcards?${params}`, {
+    headers: supabaseHeaders(serviceKey),
+  });
+  if (!response.ok) throw new Error(`Supabase ${response.status}: ${await response.text()}`);
+  const rows = await response.json();
+  if (!Array.isArray(rows)) throw new Error('Supabase returned a non-array response');
+  return rows;
+}
+
+async function fetchManualSupabaseRows(baseUrl, serviceKey) {
+  const params = new URLSearchParams({
+    select: 'guid,name,latitude,longitude,image_url,tags,sub_region,country_code',
+    country_code: 'in.(TW,JP)',
+    order: 'guid.asc',
+    limit: String(PAGE_SIZE),
+  });
+  params.append('guid', 'gte.manual_');
+  params.append('guid', 'lt.manual`');
+  const response = await fetch(`${baseUrl}/rest/v1/postcards?${params}`, {
+    headers: supabaseHeaders(serviceKey),
+  });
+  if (!response.ok) throw new Error(`Supabase ${response.status}: ${await response.text()}`);
+  const rows = await response.json();
+  if (!Array.isArray(rows)) throw new Error('Supabase returned a non-array response');
+  return rows;
+}
+
+function createBundleWriter(countryCode) {
+  const finalPath = join(OUTPUT_DIRECTORY, `${countryCode}.ndjson.gz`);
+  const temporaryPath = `${finalPath}.tmp`;
+  const output = createWriteStream(temporaryPath);
+  const gzip = createGzip({ level: 9 });
+  gzip.pipe(output);
+  return { countryCode, finalPath, temporaryPath, output, gzip, count: 0, csvCount: 0, mergedCount: 0 };
+}
+
+async function writeBundleRow(writer, row, source) {
+  if (!writer.gzip.write(`${JSON.stringify(compact(row))}\n`)) await once(writer.gzip, 'drain');
+  writer.count += 1;
+  if (source === 'csv') writer.csvCount += 1;
+  if (source === 'supabase') writer.mergedCount += 1;
+}
+
+async function finishBundle(writer) {
+  writer.gzip.end();
+  await once(writer.output, 'close');
+  await rename(writer.temporaryPath, writer.finalPath);
+  const fileStats = await stat(writer.finalPath);
+  const checksum = await sha256(writer.finalPath);
+  process.stdout.write(
+    `${writer.countryCode}: ${writer.count.toLocaleString()} records` +
+      (writer.csvCount ? ` (${writer.csvCount.toLocaleString()} CSV + ${writer.mergedCount.toLocaleString()} Supabase)` : '') +
+      ` · ${(fileStats.size / 1024 / 1024).toFixed(1)} MB\n`,
+  );
+  return {
+    url: `./${writer.countryCode}.ndjson.gz`,
+    count: writer.count,
+    sizeBytes: fileStats.size,
+    checksum: `sha256:${checksum}`,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+async function exportCountryFromSupabase(baseUrl, serviceKey, countryCode) {
+  const writer = createBundleWriter(countryCode);
+  let lastGuid = '';
+  try {
+    while (true) {
+      const rows = await fetchSupabasePage(baseUrl, serviceKey, countryCode, lastGuid);
+      if (rows.length === 0) break;
+      for (const row of rows) await writeBundleRow(writer, row, 'supabase');
+      lastGuid = rows.at(-1).guid;
+      process.stdout.write(`\r${countryCode}: ${writer.count.toLocaleString()} records`);
+    }
+    process.stdout.write('\r');
+    return await finishBundle(writer);
+  } catch (error) {
+    writer.gzip.destroy();
+    writer.output.destroy();
+    await rm(writer.temporaryPath, { force: true });
+    throw error;
+  }
+}
+
+function csvStream(path) {
+  return createReadStream(path).pipe(csv({
+    mapHeaders: ({ header }) => header.trim().replace(/^[\u200B-\u200F\uFEFF]/, ''),
+  }));
+}
+
+async function exportFromCsv(baseUrl, serviceKey, countries, csvFiles) {
+  const explicitCountries = Boolean(argumentValue('countries'));
+  const fallbackCountry = explicitCountries && countries.length === 1 ? countries[0] : '';
+  const countrySet = new Set(countries);
+  if (csvFiles.length === 0) throw new Error('CSV mode requires --csv=FILE or --csv-dir=DIRECTORY');
+
+  const manualRows = await fetchManualSupabaseRows(baseUrl, serviceKey);
+  const manualCandidates = new Map([
+    ['TW', new Map()],
+    ['JP', new Map()],
+  ]);
+  for (const row of manualRows) manualCandidates.get(row.country_code)?.set(row.guid, row);
+  process.stdout.write(`Supabase: found ${manualRows.length.toLocaleString()} manual_ postcards in TW/JP\n`);
+
+  const writers = new Map();
+  const writerFor = (countryCode) => {
+    let writer = writers.get(countryCode);
+    if (!writer) {
+      writer = createBundleWriter(countryCode);
+      writers.set(countryCode, writer);
+    }
+    return writer;
+  };
+
+  try {
+    for (const csvFile of csvFiles) {
+      const fileCountry = inferCountryCode(csvFile);
+      if (fileCountry && !countrySet.has(fileCountry)) continue;
+      process.stdout.write(`Reading ${csvFile}\n`);
+      for await (const row of csvStream(csvFile)) {
+        const countryCode = String(row.country_code || fileCountry || fallbackCountry).trim().toUpperCase();
+        if (!countrySet.has(countryCode)) continue;
+        const latitude = Number(row.latitude);
+        const longitude = Number(row.longitude);
+        if (!row.guid || !row.name || !Number.isFinite(latitude) || !Number.isFinite(longitude)) continue;
+        manualCandidates.get(countryCode)?.delete(row.guid);
+        await writeBundleRow(writerFor(countryCode), {
+          guid: row.guid,
+          name: row.name,
+          latitude,
+          longitude,
+          image_url: row.image_url ?? '',
+          tags: parseCsvTags(row.tags),
+          sub_region: classifySubRegion(countryCode, latitude, longitude),
+        }, 'csv');
+      }
+    }
+
+    if (explicitCountries) {
+      const missingCsv = countries.filter((countryCode) => !writers.has(countryCode));
+      if (missingCsv.length) throw new Error(`No CSV records found for: ${missingCsv.join(', ')}`);
+    }
+
+    for (const [countryCode, candidates] of manualCandidates) {
+      const writer = writers.get(countryCode);
+      if (!writer) continue;
+      for (const row of candidates.values()) {
+        if (!row.sub_region) {
+          row.sub_region = classifySubRegion(countryCode, row.latitude, row.longitude);
+        }
+        await writeBundleRow(writer, row, 'supabase');
+      }
+    }
+
+    const entries = {};
+    for (const [countryCode, writer] of writers) entries[countryCode] = await finishBundle(writer);
+    return entries;
+  } catch (error) {
+    for (const writer of writers.values()) {
+      writer.gzip.destroy();
+      writer.output.destroy();
+      await rm(writer.temporaryPath, { force: true });
+    }
+    throw error;
+  }
+}
+
+await loadEnvFile(resolve('.env.local'));
+const supabaseUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
+const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+if (!supabaseUrl || !serviceRoleKey) {
+  throw new Error('SUPABASE_URL/NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required');
+}
+
+await mkdir(OUTPUT_DIRECTORY, { recursive: true });
+const countries = parseCountries();
+const csvFiles = await findCsvFiles();
+const manifest = {
+  version: new Date().toISOString(),
+  format: 'ndjson-v1',
+  totalCount: 0,
+  countries: {},
+};
+
+if (csvFiles.length > 0) {
+  manifest.countries = await exportFromCsv(supabaseUrl, serviceRoleKey, countries, csvFiles);
+} else {
+  for (const countryCode of countries) {
+    manifest.countries[countryCode] = await exportCountryFromSupabase(supabaseUrl, serviceRoleKey, countryCode);
+  }
+}
+manifest.totalCount = Object.values(manifest.countries).reduce((sum, entry) => sum + entry.count, 0);
+
+await writeFile(join(OUTPUT_DIRECTORY, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+process.stdout.write(`Manifest written: ${manifest.totalCount.toLocaleString()} total records\n`);

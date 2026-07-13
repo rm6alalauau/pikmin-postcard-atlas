@@ -438,6 +438,19 @@ const ja = {
   'leaderboard.you': '(あなた)',
   'leaderboard.contributions_count': '計 {count} 件の貢献',
   'leaderboard.anonymous': '匿名貢献者',
+
+  // === Local postcard data ===
+  'data.manage': 'オフラインデータ',
+  'data.title': 'オフラインポストカードデータ',
+  'data.description': '探索・検索・レーダーはこの端末にダウンロードしたデータを使用します。ログイン、所持者、ウィッシュリスト、トレンドはオンラインのままです。',
+  'data.download': 'ダウンロード',
+  'data.redownload': '再ダウンロード',
+  'data.update': '更新',
+  'data.delete': '削除',
+  'data.refresh': '再読み込み',
+  'data.attempt': '試行',
+  'data.update_available': '更新あり',
+  'data.no_countries': '現在ダウンロード可能な国データはありません。',
 };
 
 export default ja;

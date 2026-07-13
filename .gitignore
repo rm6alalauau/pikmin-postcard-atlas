@@ -19,6 +19,7 @@
 
 # production
 /build
+/dist/postcard-data/
 
 # misc
 .DS_Store
@@ -43,6 +44,7 @@ node_modules
 
 # data files (too large for git)
 portals.csv
+/postcards/
 
 # geojson cache (can be re-downloaded)
 .geojson_cache/

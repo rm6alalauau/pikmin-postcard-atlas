@@ -438,6 +438,19 @@ const en = {
   'leaderboard.you': '(You)',
   'leaderboard.contributions_count': '{count} contributions',
   'leaderboard.anonymous': 'Anonymous',
+
+  // === Local postcard data ===
+  'data.manage': 'Offline data',
+  'data.title': 'Manage offline postcard data',
+  'data.description': 'Explore, search, and radar use data downloaded to this device. Sign-in, holders, wishlists, and trending remain online.',
+  'data.download': 'Download',
+  'data.redownload': 'Download again',
+  'data.update': 'Update',
+  'data.delete': 'Delete',
+  'data.refresh': 'Refresh',
+  'data.attempt': 'Attempt',
+  'data.update_available': 'Update available',
+  'data.no_countries': 'No country data is currently available.',
 };
 
 export default en;

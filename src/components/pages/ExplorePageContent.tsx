@@ -14,6 +14,7 @@ import {
   TextField,
   InputAdornment,
   IconButton,
+  Button,
 } from '@mui/material';
 import Masonry from 'react-masonry-css';
 import WhatshotIcon from '@mui/icons-material/Whatshot';
@@ -23,15 +24,20 @@ import PhotoLibraryOutlinedIcon from '@mui/icons-material/PhotoLibraryOutlined';
 import SearchIcon from '@mui/icons-material/Search';
 import CloseIcon from '@mui/icons-material/Close';
 import PublicIcon from '@mui/icons-material/Public';
-import { fetchRandomPostcards, fetchAllTags, fetchPostcardByGuid, fetchTrendingPostcards, searchPostcards } from '@/lib/supabase/api';
+import StorageOutlinedIcon from '@mui/icons-material/StorageOutlined';
+import { fetchTrendingPostcards } from '@/lib/supabase/api';
+import { fetchRandomPostcards, fetchAllTags, fetchPostcardByGuid, searchPostcards } from '@/lib/localPostcardAPI';
+import { LOCAL_DATA_CHANGED_EVENT } from '@/lib/dataSyncManager';
 import { cardUrl } from '@/lib/imageUtils';
-import { getSubRegionFromCoords, getSubRegionBoundingBox, getSubRegionNames, getSubRegionNameKey, getRegionBoundingBox, REGION_GROUPS } from '@/lib/regions';
+import { getSubRegionFromCoords, getSubRegionBoundingBox, getSubRegionNames, getSubRegionNameKey, REGION_GROUPS } from '@/lib/regions';
 import { useRegion } from '@/components/providers/RegionProvider';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import PostcardDetailModal from '@/components/shared/PostcardDetailModal';
 import type { Postcard } from '@/types';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
+import DataDownloadModal from '@/components/shared/DataDownloadModal';
+import type { TranslationKeys } from '@/lib/i18n';
 
 const MASONRY_BREAKPOINTS = {
   default: 4,
@@ -68,7 +74,7 @@ export default function ExplorePage() {
 
 function ExplorePageContent() {
   const { t } = useLocale();
-  const { region, setRegion, currentRegion, allRegions } = useRegion();
+  const { region, setRegion, allRegions } = useRegion();
   const { user } = useAuth();
 
   const [allPostcards, setAllPostcards] = useState<Postcard[]>([]);
@@ -81,9 +87,10 @@ function ExplorePageContent() {
   const [shuffleSeed, setShuffleSeed] = useState(0);
   const [trendingMode, setTrendingMode] = useState(false);
   const [paramsReady, setParamsReady] = useState(false);
+  const [dataModalOpen, setDataModalOpen] = useState(false);
+  const [localDataRevision, setLocalDataRevision] = useState(0);
 
   const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [exactMatch, setExactMatch] = useState(false);
 
   const searchParams = useSearchParams();
@@ -100,7 +107,7 @@ function ExplorePageContent() {
   const translateSR = (name: string) => {
     const key = getSubRegionNameKey(region, name);
     if (!key) return name;
-    const translated = t(key as any);
+    const translated = t(key as TranslationKeys);
     return translated === key ? name : translated; // 如果翻譯結果等於 key 本身，表示沒有翻譯，用原文
   };
 
@@ -108,13 +115,19 @@ function ExplorePageContent() {
   useEffect(() => {
     async function loadInitialData() {
       try {
-        const tags = await fetchAllTags();
+        const tags = await fetchAllTags(region);
         setAllTags(tags);
       } catch (err) {
         console.error('Failed to load tags:', err);
       }
     }
     loadInitialData();
+  }, [region, localDataRevision]);
+
+  useEffect(() => {
+    const handleDataChange = () => setLocalDataRevision((revision) => revision + 1);
+    window.addEventListener(LOCAL_DATA_CHANGED_EVENT, handleDataChange);
+    return () => window.removeEventListener(LOCAL_DATA_CHANGED_EVENT, handleDataChange);
   }, []);
 
   // Check URL parameters
@@ -195,7 +208,7 @@ function ExplorePageContent() {
     return () => {
       active = false;
     };
-  }, [selectedTag, selectedSubRegion, shuffleSeed, trendingMode, paramsReady, submittedSearch, exactMatch, region]);
+  }, [selectedTag, selectedSubRegion, shuffleSeed, trendingMode, paramsReady, submittedSearch, exactMatch, region, localDataRevision, user]);
 
   const postcardSubRegionMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -251,7 +264,7 @@ function ExplorePageContent() {
   return (
     <Box sx={{ p: { xs: 2, sm: 3 }, maxWidth: 1200, mx: 'auto', overflow: 'hidden' }}>
       {/* Header */}
-      <Box sx={{ mb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <Box sx={{ mb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
         <Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
             <PhotoLibraryOutlinedIcon sx={{ fontSize: 32, color: '#C17B50' }} />
@@ -266,6 +279,15 @@ function ExplorePageContent() {
             {t('explore.subtitle')}
           </Typography>
         </Box>
+        <Button
+          variant="outlined"
+          size="small"
+          startIcon={<StorageOutlinedIcon />}
+          onClick={() => setDataModalOpen(true)}
+          sx={{ flexShrink: 0 }}
+        >
+          {t('data.manage')}
+        </Button>
         <Chip
           icon={<ShuffleIcon />}
           label={t('explore.shuffle')}
@@ -306,7 +328,7 @@ function ExplorePageContent() {
               {groupRegions.map((r) => (
                 <Chip
                   key={r!.code}
-                  label={t(r!.nameKey as any)}
+                  label={t(r!.nameKey as TranslationKeys)}
                   onClick={() => setRegion(r!.code)}
                   color={region === r!.code ? 'primary' : 'default'}
                   variant={region === r!.code ? 'filled' : 'outlined'}
@@ -324,7 +346,7 @@ function ExplorePageContent() {
             {allRegions.filter(r => r.subRegions.length === 0 || r.disabled).map((r) => (
               <Chip
                 key={r.code}
-                label={t(r.nameKey as any)}
+                label={t(r.nameKey as TranslationKeys)}
                 size="small"
                 variant="outlined"
                 disabled
@@ -428,7 +450,7 @@ function ExplorePageContent() {
             setSelectedTag(null);
             setSelectedSubRegion(null);
             setSearchInput('');
-            setDebouncedSearch('');
+            setSubmittedSearch('');
           }}
           color={trendingMode ? 'error' : 'default'}
           variant={trendingMode ? 'filled' : 'outlined'}
@@ -618,6 +640,7 @@ function ExplorePageContent() {
         postcard={selectedPostcard}
         subRegionLabel={selectedPostcard ? translateSR(postcardSubRegionMap.get(selectedPostcard.guid) || '') : undefined}
       />
+      <DataDownloadModal open={dataModalOpen} onClose={() => setDataModalOpen(false)} />
     </Box>
   );
 }

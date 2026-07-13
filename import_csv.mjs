@@ -4,6 +4,7 @@ import csv from 'csv-parser';
 import { createClient } from '@supabase/supabase-js';
 import * as turf from '@turf/helpers';
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
+import { pathToFileURL } from 'node:url';
 
 // Setup Supabase Client by reading .env.local manually
 function loadEnv() {
@@ -17,7 +18,7 @@ function loadEnv() {
       }
     });
     return env;
-  } catch (e) {
+  } catch {
     return {};
   }
 }
@@ -26,22 +27,11 @@ const localEnv = loadEnv();
 const SUPABASE_URL = localEnv.NEXT_PUBLIC_SUPABASE_URL || 'https://kisjsstuviuljervosuc.supabase.co';
 const SUPABASE_KEY = localEnv.SUPABASE_SERVICE_ROLE_KEY;
 
-if (!SUPABASE_KEY) {
-  console.error("❌ ERROR: Missing SUPABASE_SERVICE_ROLE_KEY in .env.local.");
-  process.exit(1);
-}
-
-const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: {
-    autoRefreshToken: false,
-    persistSession: false
-  }
-});
+let supabase;
 
 const BATCH_SIZE = 1000;
 let batch = [];
 let totalImported = 0;
-let isInserting = false;
 
 async function flushBatch(recordsToInsert, retryCount = 0) {
   if (recordsToInsert.length === 0) return;
@@ -105,7 +95,7 @@ function loadGeojsonCache() {
           features: JSON.parse(fs.readFileSync(fPath, 'utf8')).features,
           ...info
         };
-      } catch (e) {
+      } catch {
         console.warn(`Failed to parse ${fPath}`);
       }
     }
@@ -154,7 +144,7 @@ const NAME_MAP = {
 
 loadGeojsonCache();
 
-function classifySubRegion(countryCode, lat, lng) {
+export function classifySubRegion(countryCode, lat, lng) {
   if (isNaN(lat) || isNaN(lng)) return null;
 
   // 1. 優先使用 GeoJSON 精確多邊形判斷 (如果本機有快取檔案)
@@ -182,6 +172,15 @@ function classifySubRegion(countryCode, lat, lng) {
 }
 
 async function runImport() {
+  if (!SUPABASE_KEY) {
+    throw new Error('Missing SUPABASE_SERVICE_ROLE_KEY in .env.local.');
+  }
+  supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false
+    }
+  });
   console.log("🚀 Starting data import...");
   
   const readStream = fs.createReadStream('portals.csv').pipe(csv({
@@ -236,4 +235,9 @@ async function runImport() {
   console.log(`===============================================================\n`);
 }
 
-runImport();
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  runImport().catch((error) => {
+    console.error(`❌ Import failed: ${error.message}`);
+    process.exitCode = 1;
+  });
+}

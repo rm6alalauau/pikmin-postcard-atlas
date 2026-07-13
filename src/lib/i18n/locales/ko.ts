@@ -438,6 +438,19 @@ const ko = {
   'leaderboard.you': '(나)',
   'leaderboard.contributions_count': '총 {count} 건의 공헌',
   'leaderboard.anonymous': '익명 공헌자',
+
+  // === Local postcard data ===
+  'data.manage': '오프라인 데이터',
+  'data.title': '오프라인 엽서 데이터 관리',
+  'data.description': '탐색, 검색, 레이더는 이 기기에 다운로드한 데이터를 사용합니다. 로그인, 보유자, 위시리스트, 인기 순위는 온라인 상태로 유지됩니다.',
+  'data.download': '다운로드',
+  'data.redownload': '다시 다운로드',
+  'data.update': '업데이트',
+  'data.delete': '삭제',
+  'data.refresh': '새로고침',
+  'data.attempt': '시도',
+  'data.update_available': '업데이트 있음',
+  'data.no_countries': '현재 다운로드 가능한 국가 데이터가 없습니다.',
 };
 
 export default ko;

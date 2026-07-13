@@ -436,6 +436,19 @@ const zhTW = {
   'leaderboard.you': '(你)',
   'leaderboard.contributions_count': '共 {count} 筆貢獻',
   'leaderboard.anonymous': '匿名貢獻者',
+
+  // === Local postcard data ===
+  'data.manage': '離線資料',
+  'data.title': '管理離線明信片資料',
+  'data.description': '探索、搜尋與雷達會讀取下載到此裝置的資料；登入、持有者、願望清單與熱門排行仍會連線更新。',
+  'data.download': '下載',
+  'data.redownload': '重新下載',
+  'data.update': '更新',
+  'data.delete': '刪除',
+  'data.refresh': '重新整理',
+  'data.attempt': '嘗試',
+  'data.update_available': '有新版本',
+  'data.no_countries': '目前沒有可下載的國家資料。',
 };
 
 export default zhTW;

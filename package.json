@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "data:export": "node scripts/export-postcard-bundles.mjs"
   },
   "dependencies": {
     "@emotion/cache": "^11.14.0",

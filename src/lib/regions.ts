@@ -2,7 +2,7 @@
 // 全球區域與子區域定義
 // =============================================
 
-import { haversineMeters } from '@/lib/supabase/api';
+import { haversineMeters } from '@/lib/geoUtils';
 
 export interface SubRegion {
   name: string;     // 原文名稱
