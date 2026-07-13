@@ -305,23 +305,14 @@ function ExplorePageContent() {
             variant="outlined"
             sx={{ width: '100%' }}
           />
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<StorageOutlinedIcon />}
+          <Chip
+            icon={<StorageOutlinedIcon />}
+            label={t('data.manage')}
             onClick={() => setDataModalOpen(true)}
-            sx={{
-              width: '100%',
-              minWidth: 0,
-              height: 32,
-              borderRadius: '16px',
-              whiteSpace: 'nowrap',
-              fontSize: { xs: '0.68rem', sm: '0.8125rem' },
-              '& .MuiButton-startIcon': { mr: 0.5 },
-            }}
-          >
-            {t('data.manage')}
-          </Button>
+            color="primary"
+            variant="outlined"
+            sx={{ width: '100%' }}
+          />
         </Stack>
       </Box>
 
