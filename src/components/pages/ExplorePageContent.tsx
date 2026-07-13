@@ -306,11 +306,12 @@ function ExplorePageContent() {
           </Typography>
         </Box>
         <Stack
+          direction={{ xs: 'row', sm: 'column' }}
           spacing={0.75}
           sx={{
             flexShrink: 0,
-            width: { xs: 112, sm: 124 },
-            alignSelf: { xs: 'flex-end', sm: 'center' },
+            width: { xs: 'auto', sm: 124 },
+            alignSelf: { xs: 'flex-start', sm: 'center' },
           }}
         >
           <Chip
@@ -319,7 +320,7 @@ function ExplorePageContent() {
             onClick={handleShuffle}
             disabled={loading || shuffleCooldown}
             variant="outlined"
-            sx={{ width: '100%' }}
+            sx={{ width: { xs: 'auto', sm: '100%' } }}
           />
           <Chip
             icon={<StorageOutlinedIcon />}
@@ -327,7 +328,7 @@ function ExplorePageContent() {
             onClick={() => setDataModalOpen(true)}
             color="primary"
             variant="outlined"
-            sx={{ width: '100%' }}
+            sx={{ width: { xs: 'auto', sm: '100%' } }}
           />
         </Stack>
       </Box>
