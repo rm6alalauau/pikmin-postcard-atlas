@@ -10,12 +10,25 @@ interface PostcardOG {
   holder_count: number;
 }
 
+interface Env {
+  SUPABASE_URL?: string;
+  NEXT_PUBLIC_SUPABASE_URL?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+  NEXT_PUBLIC_SUPABASE_ANON_KEY?: string;
+}
+
+interface PagesContext {
+  request: Request;
+  env: Env;
+  next: () => Promise<Response>;
+}
+
 /**
- * Fetch postcard metadata from Supabase, with 24h edge cache.
+ * Fetch postcard metadata from the small activity catalog, with 24h edge cache.
  */
 async function fetchPostcardOG(
   guid: string,
-  env: any
+  env: Env
 ): Promise<PostcardOG | null> {
   // ── Edge cache (per-colo, 24h) ─────────────────────
   const cacheKey = new Request(`https://og-cache.internal/postcards/${guid}`);
@@ -36,7 +49,7 @@ async function fetchPostcardOG(
   // Fetch postcard data + holder count in parallel
   const [postcardRes, holderRes] = await Promise.all([
     fetch(
-      `${supabaseUrl}/rest/v1/postcards?guid=eq.${encodeURIComponent(guid)}&select=name,image_url`,
+      `${supabaseUrl}/rest/v1/postcard_activity_catalog?guid=eq.${encodeURIComponent(guid)}&select=name,image_url`,
       {
         headers: {
           'apikey': supabaseKey,
@@ -60,8 +73,8 @@ async function fetchPostcardOG(
 
   if (!postcardRes.ok) return null;
 
-  const data = await postcardRes.json();
-  if (!data?.name) return null;
+  const data = await postcardRes.json() as Partial<Pick<PostcardOG, 'name' | 'image_url'>>;
+  if (!data.name || !data.image_url) return null;
 
   // Parse holder count from Content-Range header: "0-4/5" → 5
   let holderCount = 0;
@@ -102,10 +115,10 @@ function escapeAttr(str: string): string {
 }
 
 /** Known locale prefixes */
-const LOCALES = ['zh-TW', 'en', 'ja-JP', 'ko-KR'];
+const LOCALES = ['zh-TW', 'en', 'ja', 'ko'];
 const DEFAULT_LOCALE = 'zh-TW';
 
-export async function onRequest(context: any) {
+export async function onRequest(context: PagesContext) {
   const { request, env, next } = context;
   const url = new URL(request.url);
 

@@ -129,6 +129,7 @@ function compact(row) {
 
 function parseCsvTags(value) {
   if (!value) return [];
+  if (Array.isArray(value)) return value.map(String).map((tag) => tag.trim()).filter(Boolean);
   try {
     const parsed = JSON.parse(value);
     if (Array.isArray(parsed)) return parsed.map(String);
@@ -136,6 +137,10 @@ function parseCsvTags(value) {
     // Older CSVs do not contain tags; a simple pipe-separated value is also accepted.
   }
   return value.split('|').map((tag) => tag.trim()).filter(Boolean);
+}
+
+function mergeTags(...tagLists) {
+  return [...new Set(tagLists.flatMap((tags) => parseCsvTags(tags)))];
 }
 
 function supabaseHeaders(serviceKey) {
@@ -146,39 +151,56 @@ function supabaseHeaders(serviceKey) {
   };
 }
 
-async function fetchSupabasePage(baseUrl, serviceKey, countryCode, lastGuid) {
-  const params = new URLSearchParams({
-    select: 'guid,name,latitude,longitude,image_url,tags,sub_region',
-    country_code: `eq.${countryCode}`,
-    order: 'guid.asc',
-    limit: String(PAGE_SIZE),
-  });
-  if (lastGuid) params.set('guid', `gt.${lastGuid}`);
-  const response = await fetch(`${baseUrl}/rest/v1/postcards?${params}`, {
-    headers: supabaseHeaders(serviceKey),
-  });
-  if (!response.ok) throw new Error(`Supabase ${response.status}: ${await response.text()}`);
-  const rows = await response.json();
-  if (!Array.isArray(rows)) throw new Error('Supabase returned a non-array response');
+async function fetchOverlayRows(baseUrl, serviceKey, table, select, orderColumn, filters = {}) {
+  const rows = [];
+  let lastValue = '';
+
+  while (true) {
+    const params = new URLSearchParams({
+      select,
+      order: `${orderColumn}.asc`,
+      limit: String(PAGE_SIZE),
+    });
+    for (const [key, value] of Object.entries(filters)) params.set(key, value);
+    if (lastValue) params.set(orderColumn, `gt.${lastValue}`);
+
+    const response = await fetch(`${baseUrl}/rest/v1/${table}?${params}`, {
+      headers: supabaseHeaders(serviceKey),
+    });
+    if (!response.ok) throw new Error(`Supabase ${response.status}: ${await response.text()}`);
+    const page = await response.json();
+    if (!Array.isArray(page)) throw new Error('Supabase returned a non-array response');
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) break;
+    lastValue = String(page.at(-1)?.[orderColumn] || '');
+    if (!lastValue) throw new Error(`Missing ${orderColumn} while reading ${table}`);
+  }
+
   return rows;
 }
 
 async function fetchManualSupabaseRows(baseUrl, serviceKey) {
-  const params = new URLSearchParams({
-    select: 'guid,name,latitude,longitude,image_url,tags,sub_region,country_code',
-    country_code: 'in.(TW,JP)',
-    order: 'guid.asc',
-    limit: String(PAGE_SIZE),
-  });
-  params.append('guid', 'gte.manual_');
-  params.append('guid', 'lt.manual`');
-  const response = await fetch(`${baseUrl}/rest/v1/postcards?${params}`, {
-    headers: supabaseHeaders(serviceKey),
-  });
-  if (!response.ok) throw new Error(`Supabase ${response.status}: ${await response.text()}`);
-  const rows = await response.json();
-  if (!Array.isArray(rows)) throw new Error('Supabase returned a non-array response');
-  return rows;
+  return fetchOverlayRows(
+    baseUrl,
+    serviceKey,
+    'manual_postcards',
+    'guid,name,latitude,longitude,image_url,tags,sub_region,country_code',
+    'guid',
+    {
+      country_code: 'in.(TW,JP)',
+    },
+  );
+}
+
+async function fetchTagOverrides(baseUrl, serviceKey) {
+  const rows = await fetchOverlayRows(
+    baseUrl,
+    serviceKey,
+    'postcard_tag_data',
+    'postcard_guid,tags',
+    'postcard_guid',
+  );
+  return new Map(rows.map((row) => [row.postcard_guid, parseCsvTags(row.tags)]));
 }
 
 function createBundleWriter(countryCode) {
@@ -195,7 +217,7 @@ function createBundleWriter(countryCode) {
     gzip,
     count: 0,
     csvCount: 0,
-    mergedCount: 0,
+    overlayCount: 0,
     seenGuids: new Set(),
     skipped: {
       duplicateGuid: 0,
@@ -211,10 +233,10 @@ async function writeBundleRow(writer, row, source) {
   if (!writer.gzip.write(`${JSON.stringify(compact(row))}\n`)) await once(writer.gzip, 'drain');
   writer.count += 1;
   if (source === 'csv') writer.csvCount += 1;
-  if (source === 'supabase') writer.mergedCount += 1;
+  if (source === 'overlay') writer.overlayCount += 1;
 }
 
-async function writeValidatedCsvRow(writer, row, expectedCountryCode, manualCandidates) {
+async function writeValidatedCsvRow(writer, row, expectedCountryCode, manualCandidates, tagOverrides) {
   const countryCode = String(row.country_code || expectedCountryCode).trim().toUpperCase();
   if (countryCode !== expectedCountryCode) {
     writer.skipped.countryMismatch += 1;
@@ -257,7 +279,7 @@ async function writeValidatedCsvRow(writer, row, expectedCountryCode, manualCand
     latitude,
     longitude,
     image_url: row.image_url ?? '',
-    tags: parseCsvTags(row.tags),
+    tags: mergeTags(row.tags, tagOverrides.get(guid)),
     sub_region: classifySubRegion(countryCode, latitude, longitude),
   }, 'csv');
 }
@@ -270,7 +292,7 @@ async function finishBundle(writer) {
   const checksum = await sha256(writer.finalPath);
   process.stdout.write(
     `${writer.countryCode}: ${writer.count.toLocaleString()} records` +
-      (writer.csvCount ? ` (${writer.csvCount.toLocaleString()} CSV + ${writer.mergedCount.toLocaleString()} Supabase)` : '') +
+      (writer.overlayCount ? ` (${writer.csvCount.toLocaleString()} CSV + ${writer.overlayCount.toLocaleString()} overlays)` : '') +
       ` · ${(fileStats.size / 1024 / 1024).toFixed(1)} MB\n`,
   );
   const skippedEntries = Object.entries(writer.skipped).filter(([, count]) => count > 0);
@@ -288,27 +310,6 @@ async function finishBundle(writer) {
   };
 }
 
-async function exportCountryFromSupabase(baseUrl, serviceKey, countryCode) {
-  const writer = createBundleWriter(countryCode);
-  let lastGuid = '';
-  try {
-    while (true) {
-      const rows = await fetchSupabasePage(baseUrl, serviceKey, countryCode, lastGuid);
-      if (rows.length === 0) break;
-      for (const row of rows) await writeBundleRow(writer, row, 'supabase');
-      lastGuid = rows.at(-1).guid;
-      process.stdout.write(`\r${countryCode}: ${writer.count.toLocaleString()} records`);
-    }
-    process.stdout.write('\r');
-    return await finishBundle(writer);
-  } catch (error) {
-    writer.gzip.destroy();
-    writer.output.destroy();
-    await rm(writer.temporaryPath, { force: true });
-    throw error;
-  }
-}
-
 function csvStream(path) {
   return createReadStream(path).pipe(csv({
     mapHeaders: ({ header }) => header.trim().replace(/^[\u200B-\u200F\uFEFF]/, ''),
@@ -321,13 +322,19 @@ async function exportFromCsv(baseUrl, serviceKey, countries, csvFiles) {
   const countrySet = new Set(countries);
   if (csvFiles.length === 0) throw new Error('CSV mode requires --csv=FILE or --csv-dir=DIRECTORY');
 
-  const manualRows = await fetchManualSupabaseRows(baseUrl, serviceKey);
+  const [manualRows, tagOverrides] = await Promise.all([
+    fetchManualSupabaseRows(baseUrl, serviceKey),
+    fetchTagOverrides(baseUrl, serviceKey),
+  ]);
   const manualCandidates = new Map([
     ['TW', new Map()],
     ['JP', new Map()],
   ]);
   for (const row of manualRows) manualCandidates.get(row.country_code)?.set(row.guid, row);
-  process.stdout.write(`Supabase: found ${manualRows.length.toLocaleString()} manual_ postcards in TW/JP\n`);
+  process.stdout.write(
+    `Supabase overlays: ${manualRows.length.toLocaleString()} manual postcards, `
+      + `${tagOverrides.size.toLocaleString()} tag records\n`,
+  );
 
   const filesByCountry = new Map();
   for (const csvFile of csvFiles) {
@@ -355,7 +362,13 @@ async function exportFromCsv(baseUrl, serviceKey, countries, csvFiles) {
       for (const csvFile of files) {
         process.stdout.write(`Reading ${csvFile}\n`);
         for await (const row of csvStream(csvFile)) {
-          await writeValidatedCsvRow(writer, row, countryCode, manualCandidates.get(countryCode));
+          await writeValidatedCsvRow(
+            writer,
+            row,
+            countryCode,
+            manualCandidates.get(countryCode),
+            tagOverrides,
+          );
         }
       }
 
@@ -366,8 +379,9 @@ async function exportFromCsv(baseUrl, serviceKey, countries, csvFiles) {
           writer.seenGuids.add(row.guid);
           await writeBundleRow(writer, {
             ...row,
+            tags: mergeTags(row.tags, tagOverrides.get(row.guid)),
             sub_region: row.sub_region || classifySubRegion(countryCode, row.latitude, row.longitude),
-          }, 'supabase');
+          }, 'overlay');
         }
       }
 
@@ -399,13 +413,10 @@ const manifest = {
   countries: {},
 };
 
-if (csvFiles.length > 0) {
-  manifest.countries = await exportFromCsv(supabaseUrl, serviceRoleKey, countries, csvFiles);
-} else {
-  for (const countryCode of countries) {
-    manifest.countries[countryCode] = await exportCountryFromSupabase(supabaseUrl, serviceRoleKey, countryCode);
-  }
+if (csvFiles.length === 0) {
+  throw new Error('A CSV source is required; pass --csv=FILE or --csv-dir=DIRECTORY');
 }
+manifest.countries = await exportFromCsv(supabaseUrl, serviceRoleKey, countries, csvFiles);
 manifest.totalCount = Object.values(manifest.countries).reduce((sum, entry) => sum + entry.count, 0);
 
 await writeFile(join(OUTPUT_DIRECTORY, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');

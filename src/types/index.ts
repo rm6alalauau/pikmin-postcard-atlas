@@ -9,6 +9,7 @@ export interface Postcard {
   lng: number;
   image_url: string;
   tags: string[];
+  country_code?: string;
   distance_m?: number; // populated by PostGIS query
   sub_region?: string; // populated by DB classification
 }
@@ -48,4 +49,6 @@ export interface WishlistItem {
   lng: number;
   image_url: string;
   tags: string[];
+  country_code?: string;
+  sub_region?: string;
 }

@@ -4,6 +4,8 @@
 
 **Production URL**: [https://pikmin-atlas.com](https://pikmin-atlas.com)
 
+> 資料架構更新：完整明信片目錄目前由 R2 資料包下載到瀏覽器 IndexedDB；Supabase 僅保存社群互動快照、人工明信片與社群標籤。匯出與 migration 的現行說明請以 [`docs/LOCAL_POSTCARD_DATA.md`](docs/LOCAL_POSTCARD_DATA.md) 及 `supabase/migrations/023_denormalize_postcard_activity.sql` 為準。下方舊版 API／Schema 章節仍待全面重寫，不應再視為目前架構。
+
 ---
 
 ## 目錄

@@ -825,7 +825,7 @@ export default function ProfilePage() {
                             src={thumbnailUrl(item.image_url)}
                             alt={item.name}
                             sx={{ width: 56, height: 56, borderRadius: 2, cursor: 'pointer', mr: 1 }}
-                            onClick={() => setSelectedCard({ guid: item.guid, name: item.name, lat: item.lat, lng: item.lng, image_url: item.image_url, tags: item.tags } as Postcard)}
+                            onClick={() => setSelectedCard(item)}
                           />
                         </ListItemAvatar>
                         <ListItemText
@@ -835,7 +835,7 @@ export default function ProfilePage() {
                               fontWeight={600}
                               noWrap
                               sx={{ cursor: 'pointer', '&:hover': { color: 'primary.main' } }}
-                              onClick={() => setSelectedCard({ guid: item.guid, name: item.name, lat: item.lat, lng: item.lng, image_url: item.image_url, tags: item.tags } as Postcard)}
+                              onClick={() => setSelectedCard(item)}
                             >
                               {item.name}
                             </Typography>

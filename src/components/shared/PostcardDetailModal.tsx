@@ -32,7 +32,7 @@ import AddIcon from '@mui/icons-material/Add';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import type { Postcard, Holder } from '@/types';
 import { formatDistance } from '@/lib/mockData';
-import { fetchHolders, addHolder, addPostcardTag, reportPostcardTag, fetchWishlistCount, addToWishlist, removeFromWishlist } from '@/lib/supabase/api';
+import { fetchHolders, fetchCommunityTags, addHolder, addPostcardTag, reportPostcardTag, fetchWishlistCount, addToWishlist, removeFromWishlist } from '@/lib/supabase/api';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useRegion } from '@/components/providers/RegionProvider';
@@ -120,26 +120,35 @@ export default function PostcardDetailModal({
       setLocalTags([]);
       return;
     }
+    let cancelled = false;
     
     async function loadHolders() {
       setHoldersLoading(true);
       try {
         const data = await fetchHolders(postcard!.guid);
-        setHolders(data);
+        if (!cancelled) setHolders(data);
       } catch (err) {
         console.error('Failed to load holders:', err);
       } finally {
-        setHoldersLoading(false);
+        if (!cancelled) setHoldersLoading(false);
       }
     }
     setLocalTags(postcard.tags || []);
+    fetchCommunityTags(postcard.guid).then((communityTags) => {
+      if (cancelled) return;
+      setLocalTags((current) => [...new Set([...current, ...communityTags])]);
+    });
     loadHolders();
 
     // Fetch wishlist count
     fetchWishlistCount(postcard.guid).then(({ count, user_wishlisted }) => {
+      if (cancelled) return;
       setWishlistCount(count);
       setUserWishlisted(user_wishlisted);
     });
+    return () => {
+      cancelled = true;
+    };
   }, [open, postcard]);
 
   if (!postcard) return null;
@@ -201,7 +210,7 @@ export default function PostcardDetailModal({
     }
 
     setTagActionLoading(true);
-    const res = await addPostcardTag(postcard.guid, newTagVal);
+    const res = await addPostcardTag({ ...postcard, tags: localTags }, newTagVal);
     if (res.success) {
       setLocalTags([...localTags, newTagVal.trim()]);
       setAddingTag(false);
@@ -217,7 +226,7 @@ export default function PostcardDetailModal({
     if (!tagReportTarget || tagActionLoading) return;
     setTagActionLoading(true);
     
-    const res = await reportPostcardTag(postcard.guid, tagReportTarget);
+    const res = await reportPostcardTag({ ...postcard, tags: localTags }, tagReportTarget);
     if (res.success) {
       setSnackbar({ open: true, message: t('detail.report_success') });
     } else {
@@ -612,7 +621,7 @@ export default function PostcardDetailModal({
                     variant="contained"
                     onClick={async () => {
                       const result = await addHolder(
-                        postcard.guid,
+                        { ...postcard, tags: localTags },
                         nickname,
                         friendCode,
                         note
@@ -676,7 +685,7 @@ export default function PostcardDetailModal({
                       setSnackbar({ open: true, message: res.error || t('wishlist.remove_failed') });
                     }
                   } else {
-                    const res = await addToWishlist(postcard.guid);
+                    const res = await addToWishlist({ ...postcard, tags: localTags });
                     if (res.success) {
                       setUserWishlisted(true);
                       if (!res.already_exists) setWishlistCount(c => c + 1);
