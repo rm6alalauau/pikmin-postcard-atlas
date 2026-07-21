@@ -7,7 +7,7 @@ import { createGzip } from 'node:zlib';
 import csv from 'csv-parser';
 import { classifySubRegion } from '../import_csv.mjs';
 
-const SUPPORTED_COUNTRIES = ['TW', 'JP', 'HK', 'KR', 'MY', 'SG', 'TH', 'VN', 'EG', 'GR', 'IS', 'BR', 'GB'];
+const SUPPORTED_COUNTRIES = ['TW', 'JP', 'HK', 'KR', 'MY', 'SG', 'TH', 'VN', 'EG', 'GR', 'IS', 'FI', 'BR', 'GB'];
 const PAGE_SIZE = 1_000;
 const OUTPUT_DIRECTORY = resolve('dist/postcard-data');
 
@@ -88,6 +88,7 @@ async function findCsvFiles() {
 const DIRECTORY_COUNTRY_CODES = {
   brazil: 'BR',
   egypt: 'EG',
+  finland: 'FI',
   greece: 'GR',
   hong_kong: 'HK',
   iceland: 'IS',
@@ -416,7 +417,20 @@ const manifest = {
 if (csvFiles.length === 0) {
   throw new Error('A CSV source is required; pass --csv=FILE or --csv-dir=DIRECTORY');
 }
-manifest.countries = await exportFromCsv(supabaseUrl, serviceRoleKey, countries, csvFiles);
+const exportedCountries = await exportFromCsv(supabaseUrl, serviceRoleKey, countries, csvFiles);
+if (process.argv.includes('--merge-manifest')) {
+  try {
+    const existingManifest = JSON.parse(
+      await readFile(join(OUTPUT_DIRECTORY, 'manifest.json'), 'utf8'),
+    );
+    manifest.countries = { ...existingManifest.countries, ...exportedCountries };
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
+    manifest.countries = exportedCountries;
+  }
+} else {
+  manifest.countries = exportedCountries;
+}
 manifest.totalCount = Object.values(manifest.countries).reduce((sum, entry) => sum + entry.count, 0);
 
 await writeFile(join(OUTPUT_DIRECTORY, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');

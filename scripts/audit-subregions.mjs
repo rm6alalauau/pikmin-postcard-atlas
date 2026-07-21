@@ -4,8 +4,8 @@ import { resolve } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import { classifySubRegion } from '../import_csv.mjs';
 
-const COUNTRIES = ['TW', 'JP', 'HK', 'KR', 'MY', 'SG', 'TH', 'VN', 'EG', 'GR', 'IS', 'BR', 'GB'];
-const POLYGON_COUNTRIES = new Set(['TW', 'JP', 'KR', 'MY', 'SG', 'GR', 'IS']);
+const COUNTRIES = ['TW', 'JP', 'HK', 'KR', 'MY', 'SG', 'TH', 'VN', 'EG', 'GR', 'IS', 'FI', 'BR', 'GB'];
+const POLYGON_COUNTRIES = new Set(['TW', 'JP', 'KR', 'MY', 'SG', 'GR', 'IS', 'FI']);
 const SAMPLE_SIZE = 1000;
 const DATA_DIRECTORY = resolve(process.argv[2] || 'dist/postcard-data');
 

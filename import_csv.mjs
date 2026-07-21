@@ -67,6 +67,7 @@ const REGION_CENTERS = {
   EG: [['القاهرة الكبرى',30.044,31.236],['الدلتا',30.975,31.050],['الإسكندرية',31.200,29.919],['صعيد مصر',26.875,31.750],['قناة السويس',30.575,32.375],['سيناء',29.500,33.600],['الصحراء الغربية',26.750,27.750]],
   GR: [['Attica',37.080,23.500],['Thessaly & Central Greece',39.060,22.905],['Macedonia & Thrace',40.830,24.170],['Epirus & Western Macedonia',39.945,21.100],['Peloponnese & Western Greece',38.145,21.410],['Aegean Islands',37.690,26.875],['Crete',35.250,24.910],['Mount Athos',40.280,24.195]],
   IS: [['Höfuðborgarsvæði',64.105,-21.645],['Suðurnes',63.940,-22.230],['Suðurland',64.135,-19.585],['Vesturland',64.905,-21.915],['Vestfirðir',65.715,-22.755],['Norðurlandvestra',65.470,-19.695],['Norðurlandeystra',65.485,-16.785],['Austurland',64.640,-14.710]],
+  FI: [['Uusimaa',60.296,24.775],['Southwest Finland',60.410,22.461],['Satakunta',61.592,22.166],['Kanta-Häme',60.937,24.218],['Pirkanmaa',61.717,23.769],['Päijät-Häme',61.237,25.686],['Kymenlaakso',60.782,27.021],['South Karelia',61.266,28.550],['South Savo',61.903,27.960],['North Savo',63.145,27.571],['North Karelia',62.802,29.971],['Central Finland',62.531,25.398],['South Ostrobothnia',62.738,23.057],['Ostrobothnia',62.941,22.174],['Central Ostrobothnia',63.647,23.909],['North Ostrobothnia',64.958,26.820],['Kainuu',64.595,28.424],['Lapland',67.821,25.294],['Åland',60.200,20.317]],
   BR: [['聖保羅州',-22.0,-48.5],['里約熱內盧州',-22.0,-42.5],['巴拉那州',-24.5,-51.5]],
   GB: [['London',51.5,-0.1],['England',52.8,-1.8],['Scotland',56.5,-4.2],['Wales',52.3,-3.8],['Northern Ireland',54.6,-6.5]],
 };
@@ -84,7 +85,8 @@ function loadGeojsonCache() {
     'MY': { file: 'gadm41_MYS_1.json', nameProp: 'NAME_1', fbProp: 'NAME_1' },
     'SG': { file: 'gadm41_SGP_1.json', nameProp: 'NAME_1', fbProp: 'NAME_1' },
     'GR': { file: 'gadm41_GRC_1.json', nameProp: 'NAME_1', fbProp: 'NAME_1' },
-    'IS': { file: 'gadm41_ISL_1.json', nameProp: 'NAME_1', fbProp: 'NAME_1' }
+    'IS': { file: 'gadm41_ISL_1.json', nameProp: 'NAME_1', fbProp: 'NAME_1' },
+    'FI': { file: 'gadm41_FIN_2.json', nameProp: 'NAME_2', fbProp: 'NAME_2' }
   };
   
   for (const [cc, info] of Object.entries(files)) {
@@ -140,6 +142,19 @@ const NAME_MAP = {
   'MacedoniaandThrace': 'Macedonia & Thrace',
   'Peloponnese,WesternGreeceand': 'Peloponnese & Western Greece',
   'ThessalyandCentralGreece': 'Thessaly & Central Greece',
+  // Finland GADM level 2 → current region names
+  'NorthKarelia': 'North Karelia',
+  'NorthSavonia': 'North Savo',
+  'PäijänneTavastia': 'Päijät-Häme',
+  'SouthernSavonia': 'South Savo',
+  'NorthernOstrobothnia': 'North Ostrobothnia',
+  'EasternUusimaa': 'Uusimaa',
+  'SouthKarelia': 'South Karelia',
+  'CentralFinland': 'Central Finland',
+  'CentralOstrobothnia': 'Central Ostrobothnia',
+  'FinlandProper': 'Southwest Finland',
+  'SouthernOstrobothnia': 'South Ostrobothnia',
+  'TavastiaProper': 'Kanta-Häme',
 };
 
 loadGeojsonCache();

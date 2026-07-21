@@ -250,6 +250,29 @@ const ICELAND_SUB_REGIONS: SubRegion[] = [
   { name: 'Austurland', nameKey: 'subregion.is.east', minLat: 63.10, maxLat: 66.18, minLng: -17.37, maxLng: -12.05 },
 ];
 
+// ===================== 芬蘭 =====================
+const FINLAND_SUB_REGIONS: SubRegion[] = [
+  { name: 'Uusimaa', nameKey: 'subregion.fi.uusimaa', center: [60.296, 24.775], minLat: 59.7526, maxLat: 60.8391, minLng: 22.7964, maxLng: 26.7526 },
+  { name: 'Southwest Finland', nameKey: 'subregion.fi.southwest_finland', center: [60.410, 22.461], minLat: 59.7210, maxLat: 61.0981, minLng: 21.0026, maxLng: 23.9192 },
+  { name: 'Satakunta', nameKey: 'subregion.fi.satakunta', center: [61.592, 22.166], minLat: 60.8720, maxLat: 62.3120, minLng: 21.3214, maxLng: 23.0098 },
+  { name: 'Kanta-Häme', nameKey: 'subregion.fi.kanta_hame', center: [60.937, 24.218], minLat: 60.5509, maxLat: 61.3227, minLng: 23.1361, maxLng: 25.2997 },
+  { name: 'Pirkanmaa', nameKey: 'subregion.fi.pirkanmaa', center: [61.717, 23.769], minLat: 60.9426, maxLat: 62.4907, minLng: 22.5350, maxLng: 25.0035 },
+  { name: 'Päijät-Häme', nameKey: 'subregion.fi.paijat_hame', center: [61.237, 25.686], minLat: 60.6735, maxLat: 61.7996, minLng: 24.8558, maxLng: 26.5161 },
+  { name: 'Kymenlaakso', nameKey: 'subregion.fi.kymenlaakso', center: [60.782, 27.021], minLat: 60.2729, maxLat: 61.2911, minLng: 26.0428, maxLng: 27.9983 },
+  { name: 'South Karelia', nameKey: 'subregion.fi.south_karelia', center: [61.266, 28.550], minLat: 60.6664, maxLat: 61.8655, minLng: 26.9543, maxLng: 30.1463 },
+  { name: 'South Savo', nameKey: 'subregion.fi.south_savo', center: [61.903, 27.960], minLat: 61.1513, maxLat: 62.6540, minLng: 26.2228, maxLng: 29.6962 },
+  { name: 'North Savo', nameKey: 'subregion.fi.north_savo', center: [63.145, 27.571], minLat: 62.2549, maxLat: 64.0344, minLng: 26.0381, maxLng: 29.1031 },
+  { name: 'North Karelia', nameKey: 'subregion.fi.north_karelia', center: [62.802, 29.971], minLat: 61.7235, maxLat: 63.8813, minLng: 28.3584, maxLng: 31.5828 },
+  { name: 'Central Finland', nameKey: 'subregion.fi.central_finland', center: [62.531, 25.398], minLat: 61.4502, maxLat: 63.6126, minLng: 24.0172, maxLng: 26.7785 },
+  { name: 'South Ostrobothnia', nameKey: 'subregion.fi.south_ostrobothnia', center: [62.738, 23.057], minLat: 61.9803, maxLat: 63.4963, minLng: 21.5304, maxLng: 24.5835 },
+  { name: 'Ostrobothnia', nameKey: 'subregion.fi.ostrobothnia', center: [62.941, 22.174], minLat: 61.9523, maxLat: 63.9292, minLng: 20.6005, maxLng: 23.7479 },
+  { name: 'Central Ostrobothnia', nameKey: 'subregion.fi.central_ostrobothnia', center: [63.647, 23.909], minLat: 63.1186, maxLat: 64.1750, minLng: 22.7880, maxLng: 25.0302 },
+  { name: 'North Ostrobothnia', nameKey: 'subregion.fi.north_ostrobothnia', center: [64.958, 26.820], minLat: 63.4300, maxLat: 66.4864, minLng: 23.5109, maxLng: 30.1289 },
+  { name: 'Kainuu', nameKey: 'subregion.fi.kainuu', center: [64.595, 28.424], minLat: 63.6672, maxLat: 65.5220, minLng: 26.2919, maxLng: 30.5564 },
+  { name: 'Lapland', nameKey: 'subregion.fi.lapland', center: [67.821, 25.294], minLat: 65.5500, maxLat: 70.0915, minLng: 20.5512, maxLng: 30.0359 },
+  { name: 'Åland', nameKey: 'subregion.fi.aland', center: [60.200, 20.317], minLat: 59.7479, maxLat: 60.6521, minLng: 19.3047, maxLng: 21.3286 },
+];
+
 // ===================== 巴西 =====================
 export const BRAZIL_SUB_REGIONS: SubRegion[] = [
   { name: '聖保羅州', nameKey: 'subregion.br.sao_paulo', minLat: -25.5, maxLat: -19.5, minLng: -53.5, maxLng: -44.0 },
@@ -346,6 +369,13 @@ export const ALL_REGIONS: Region[] = [
     subRegions: ICELAND_SUB_REGIONS,
   },
   {
+    code: 'FI',
+    nameKey: 'region.FI',
+    flag: '🇫🇮',
+    center: [64.0, 26.0],
+    subRegions: FINLAND_SUB_REGIONS,
+  },
+  {
     code: 'BR',
     nameKey: 'region.BR',
     flag: '🇧🇷',
@@ -373,7 +403,7 @@ export const REGION_GROUPS: RegionGroup[] = [
   { labelKey: 'region_group.east_asia', codes: ['TW', 'JP', 'HK', 'KR'] },
   { labelKey: 'region_group.southeast_asia', codes: ['MY', 'SG', 'TH', 'VN'] },
   { labelKey: 'region_group.middle_east_africa', codes: ['EG'] },
-  { labelKey: 'region_group.europe', codes: ['GB', 'GR', 'IS'] },
+  { labelKey: 'region_group.europe', codes: ['GB', 'GR', 'IS', 'FI'] },
   { labelKey: 'region_group.americas', codes: ['BR'] },
 ];
 

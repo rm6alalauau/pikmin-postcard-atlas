@@ -205,7 +205,7 @@ export async function downloadCountry(
       }
       const meta: SyncMeta = {
         key: normalizedCode,
-        version: manifest.version,
+        version: entry.checksum || manifest.version,
         count,
         downloadedAt: new Date().toISOString(),
         sizeBytes: entry.sizeBytes,
@@ -232,5 +232,16 @@ export async function getDownloadedCountries(): Promise<SyncMeta[]> {
 }
 
 export function hasUpdate(meta: SyncMeta | undefined, manifest: PostcardDataManifest): boolean {
-  return Boolean(meta && meta.version !== manifest.version);
+  if (!meta) return false;
+  const entry = manifest.countries[meta.key];
+  if (!entry) return false;
+  const expectedVersion = entry.checksum || manifest.version;
+  if (meta.version === expectedVersion || meta.version === manifest.version) return false;
+
+  // 舊版用全域 manifest version 儲存；以時間比對避免新增國家時誤報所有舊資料需更新。
+  const downloadedAt = Date.parse(meta.downloadedAt);
+  const updatedAt = Date.parse(entry.updatedAt ?? '');
+  return !Number.isFinite(downloadedAt)
+    || !Number.isFinite(updatedAt)
+    || downloadedAt < updatedAt;
 }

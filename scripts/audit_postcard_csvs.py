@@ -18,6 +18,7 @@ from typing import Any
 DIRECTORY_COUNTRY_CODES = {
     "brazil": "BR",
     "egypt": "EG",
+    "finland": "FI",
     "greece": "GR",
     "hong_kong": "HK",
     "iceland": "IS",
