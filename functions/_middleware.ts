@@ -238,6 +238,15 @@ export async function onRequest(context: PagesContext) {
     .on('meta[name="description"]', {
       element(el) { el.setAttribute('content', ogDesc); },
     })
+    .on('meta[name="twitter:card"]', {
+      element(el) { el.setAttribute('content', 'summary_large_image'); },
+    })
+    .on('meta[name="twitter:title"]', {
+      element(el) { el.setAttribute('content', ogTitle); },
+    })
+    .on('meta[name="twitter:description"]', {
+      element(el) { el.setAttribute('content', ogDesc); },
+    })
     // Update <title> tag
     .on('title', {
       element(el) { el.setInnerContent(`${postcard.name} | Pikmin Postcard Atlas`); },
@@ -248,9 +257,6 @@ export async function onRequest(context: PagesContext) {
         el.append(`<meta property="og:image" content="${ogImage}" />`, { html: true });
         el.append(`<meta property="og:image:width" content="1200" />`, { html: true });
         el.append(`<meta property="og:image:height" content="630" />`, { html: true });
-        el.append(`<meta name="twitter:card" content="summary_large_image" />`, { html: true });
-        el.append(`<meta name="twitter:title" content="${ogTitle}" />`, { html: true });
-        el.append(`<meta name="twitter:description" content="${ogDesc}" />`, { html: true });
         el.append(`<meta name="twitter:image" content="${ogImage}" />`, { html: true });
       },
     })
