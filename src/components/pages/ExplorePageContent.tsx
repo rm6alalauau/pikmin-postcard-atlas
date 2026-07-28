@@ -39,6 +39,7 @@ import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import DataDownloadModal from '@/components/shared/DataDownloadModal';
 import type { TranslationKeys } from '@/lib/i18n';
+import { decodePostcardSnapshot } from '@/lib/sharedPostcard';
 
 const MASONRY_BREAKPOINTS = {
   default: 4,
@@ -106,8 +107,8 @@ function ExplorePageContent() {
   const availableSubRegions = useMemo(() => getSubRegionNames(region), [region]);
 
   // 翻譯子區域名稱（如果有對應的 i18n key 就翻譯，否則用原文）
-  const translateSR = (name: string) => {
-    const key = getSubRegionNameKey(region, name);
+  const translateSR = (name: string, countryCode = region) => {
+    const key = getSubRegionNameKey(countryCode, name);
     if (!key) return name;
     const translated = t(key as TranslationKeys);
     return translated === key ? name : translated; // 如果翻譯結果等於 key 本身，表示沒有翻譯，用原文
@@ -151,9 +152,11 @@ function ExplorePageContent() {
   useEffect(() => {
     const pGuid = searchParams.get('p');
     if (pGuid) {
+      const snapshot = searchParams.get('s');
       fetchPostcardByGuid(pGuid).then((card) => {
-        if (card) {
-          setSelectedPostcard(card);
+        const resolvedCard = card ?? decodePostcardSnapshot(snapshot, pGuid);
+        if (resolvedCard) {
+          setSelectedPostcard(resolvedCard);
           setModalOpen(true);
         }
       });
@@ -686,7 +689,10 @@ function ExplorePageContent() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         postcard={selectedPostcard}
-        subRegionLabel={selectedPostcard ? translateSR(postcardSubRegionMap.get(selectedPostcard.guid) || '') : undefined}
+        subRegionLabel={selectedPostcard ? translateSR(
+          postcardSubRegionMap.get(selectedPostcard.guid) || selectedPostcard.sub_region || '',
+          selectedPostcard.country_code || region,
+        ) : undefined}
       />
       <DataDownloadModal open={dataModalOpen} onClose={() => setDataModalOpen(false)} />
     </Box>

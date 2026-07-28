@@ -4,6 +4,8 @@
 // image and name into OG tags so social previews show the actual postcard.
 // =============================================
 
+import { decodePostcardSnapshot } from '../src/lib/sharedPostcard';
+
 interface PostcardOG {
   name: string;
   image_url: string;
@@ -117,6 +119,7 @@ function escapeAttr(str: string): string {
 /** Known locale prefixes */
 const LOCALES = ['zh-TW', 'en', 'ja', 'ko'];
 const DEFAULT_LOCALE = 'zh-TW';
+const SOCIAL_CRAWLER_USER_AGENT = /Discordbot|Twitterbot|facebookexternalhit|Facebot|LinkedInBot|Slackbot|TelegramBot|WhatsApp|Line\//i;
 
 export async function onRequest(context: PagesContext) {
   const { request, env, next } = context;
@@ -140,10 +143,26 @@ export async function onRequest(context: PagesContext) {
     return Response.redirect(redirectUrl.toString(), 302);
   }
 
+  // Browsers hydrate the original static Next.js metadata. Only social preview
+  // crawlers need rewritten OG tags; rewriting for users causes a hydration mismatch.
+  if (!SOCIAL_CRAWLER_USER_AGENT.test(request.headers.get('User-Agent') || '')) {
+    return next();
+  }
+
   // ── Fetch original static page + postcard data in parallel ──
+  const sharedSnapshot = decodePostcardSnapshot(
+    url.searchParams.get('s'),
+    postcardGuid,
+  );
   const [response, postcard] = await Promise.all([
     next(),
-    fetchPostcardOG(postcardGuid, env),
+    sharedSnapshot
+      ? Promise.resolve({
+          name: sharedSnapshot.name,
+          image_url: sharedSnapshot.image_url,
+          holder_count: 0,
+        })
+      : fetchPostcardOG(postcardGuid, env),
   ]);
 
   // If postcard not found or response isn't HTML, return original
@@ -159,7 +178,7 @@ export async function onRequest(context: PagesContext) {
     : '';
   const ogDesc = escapeAttr(`${postcard.name}${holderText}`);
   const ogImage = escapeAttr(postcard.image_url);
-  const ogUrl = escapeAttr(`https://pikmin-atlas.com${url.pathname}?p=${postcardGuid}`);
+  const ogUrl = escapeAttr(`https://pikmin-atlas.com${url.pathname}${url.search}`);
 
   // ── HTMLRewriter: modify existing tags + append new ones ──
   return new HTMLRewriter()

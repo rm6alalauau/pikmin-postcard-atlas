@@ -31,6 +31,7 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import AddIcon from '@mui/icons-material/Add';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import type { Postcard, Holder } from '@/types';
+import { encodePostcardSnapshot } from '@/lib/sharedPostcard';
 import { formatDistance } from '@/lib/mockData';
 import { fetchHolders, fetchCommunityTags, addHolder, addPostcardTag, reportPostcardTag, fetchWishlistCount, addToWishlist, removeFromWishlist } from '@/lib/supabase/api';
 import { createClient } from '@/lib/supabase/client';
@@ -41,6 +42,7 @@ import { useRouter } from 'next/navigation';
 import { heroUrl } from '@/lib/imageUtils';
 import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
 import BookmarkIcon from '@mui/icons-material/Bookmark';
+import type { TranslationKeys } from '@/lib/i18n';
 
 const SlideTransition = React.forwardRef(function Transition(
   props: TransitionProps & { children: React.ReactElement },
@@ -77,9 +79,9 @@ export default function PostcardDetailModal({
   const computedSubRegionLabel = (() => {
     if (subRegionLabel) return subRegionLabel;
     if (!postcard?.sub_region) return undefined;
-    const key = getSubRegionNameKey(region, postcard.sub_region);
+    const key = getSubRegionNameKey(postcard.country_code || region, postcard.sub_region);
     if (!key) return postcard.sub_region;
-    const translated = t(key as any);
+    const translated = t(key as TranslationKeys);
     return translated === key ? postcard.sub_region : translated;
   })();
   const [showAddForm, setShowAddForm] = useState(false);
@@ -178,8 +180,10 @@ export default function PostcardDetailModal({
   };
 
   const handleShareUrl = () => {
-    const shareUrl = `${window.location.origin}/${locale}/explore/?p=${postcard.guid}`;
-    navigator.clipboard.writeText(shareUrl).then(() => {
+    const shareUrl = new URL(`/${locale}/explore/`, window.location.origin);
+    shareUrl.searchParams.set('p', postcard.guid);
+    shareUrl.searchParams.set('s', encodePostcardSnapshot(postcard));
+    navigator.clipboard.writeText(shareUrl.toString()).then(() => {
       setSnackbar({ open: true, message: t('detail.copied_link') });
     });
   };
