@@ -5,6 +5,10 @@
 // =============================================
 
 import { decodePostcardSnapshot } from '../src/lib/sharedPostcard';
+import {
+  DEFAULT_POSTCARD_DATA_MANIFEST_URL,
+  fetchPostcardFromLookup,
+} from '../src/lib/postcardLookup';
 
 interface PostcardOG {
   name: string;
@@ -17,12 +21,39 @@ interface Env {
   NEXT_PUBLIC_SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   NEXT_PUBLIC_SUPABASE_ANON_KEY?: string;
+  NEXT_PUBLIC_POSTCARD_DATA_MANIFEST_URL?: string;
 }
 
 interface PagesContext {
   request: Request;
   env: Env;
   next: () => Promise<Response>;
+}
+
+function postcardOGCacheKey(guid: string): Request {
+  return new Request(`https://og-cache.internal/postcards/${encodeURIComponent(guid)}`);
+}
+
+async function getCachedPostcardOG(guid: string): Promise<PostcardOG | null> {
+  try {
+    const cached = await caches.default.match(postcardOGCacheKey(guid));
+    return cached ? await cached.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function cachePostcardOG(guid: string, postcard: PostcardOG): Promise<void> {
+  try {
+    await caches.default.put(
+      postcardOGCacheKey(guid),
+      new Response(JSON.stringify(postcard), {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400' },
+      }),
+    );
+  } catch {
+    // Cache writes are an optional optimization.
+  }
 }
 
 /**
@@ -33,15 +64,8 @@ async function fetchPostcardOG(
   env: Env
 ): Promise<PostcardOG | null> {
   // ── Edge cache (per-colo, 24h) ─────────────────────
-  const cacheKey = new Request(`https://og-cache.internal/postcards/${guid}`);
-  const cache = caches.default;
-
-  try {
-    const cached = await cache.match(cacheKey);
-    if (cached) {
-      return await cached.json();
-    }
-  } catch { /* cache miss, continue */ }
+  const cached = await getCachedPostcardOG(guid);
+  if (cached) return cached;
 
   // ── Supabase REST ──────────────────────────────────
   const supabaseUrl = env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL;
@@ -92,17 +116,41 @@ async function fetchPostcardOG(
     holder_count: holderCount,
   };
 
-  // Store in edge cache for 24 hours
-  try {
-    await cache.put(
-      cacheKey,
-      new Response(JSON.stringify(postcard), {
-        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400' },
-      })
-    );
-  } catch { /* cache write failure is non-fatal */ }
+  await cachePostcardOG(guid, postcard);
 
   return postcard;
+}
+
+async function resolvePostcardOG(
+  guid: string,
+  snapshot: ReturnType<typeof decodePostcardSnapshot>,
+  env: Env,
+): Promise<PostcardOG | null> {
+  if (snapshot) {
+    return { name: snapshot.name, image_url: snapshot.image_url, holder_count: 0 };
+  }
+
+  const cached = await getCachedPostcardOG(guid);
+  if (cached) return cached;
+
+  try {
+    const indexedPostcard = await fetchPostcardFromLookup(
+      guid,
+      env.NEXT_PUBLIC_POSTCARD_DATA_MANIFEST_URL || DEFAULT_POSTCARD_DATA_MANIFEST_URL,
+    );
+    if (indexedPostcard) {
+      const postcard: PostcardOG = {
+        name: indexedPostcard.name,
+        image_url: indexedPostcard.image_url,
+        holder_count: 0,
+      };
+      await cachePostcardOG(guid, postcard);
+      return postcard;
+    }
+  } catch {
+    // The activity catalog remains a fallback if the static index is unavailable.
+  }
+  return fetchPostcardOG(guid, env);
 }
 
 /**
@@ -128,7 +176,7 @@ export async function onRequest(context: PagesContext) {
   // ── Only intercept explore pages with ?p= parameter ──
   const postcardGuid = url.searchParams.get('p');
 
-  if (!postcardGuid || !url.pathname.includes('/explore')) {
+  if (!postcardGuid || postcardGuid.length > 512 || !url.pathname.includes('/explore')) {
     return next();
   }
 
@@ -156,13 +204,7 @@ export async function onRequest(context: PagesContext) {
   );
   const [response, postcard] = await Promise.all([
     next(),
-    sharedSnapshot
-      ? Promise.resolve({
-          name: sharedSnapshot.name,
-          image_url: sharedSnapshot.image_url,
-          holder_count: 0,
-        })
-      : fetchPostcardOG(postcardGuid, env),
+    resolvePostcardOG(postcardGuid, sharedSnapshot, env),
   ]);
 
   // If postcard not found or response isn't HTML, return original

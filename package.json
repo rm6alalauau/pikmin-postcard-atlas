@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "data:export": "node scripts/export-postcard-bundles.mjs"
+    "data:export": "node scripts/export-postcard-bundles.mjs",
+    "data:lookup": "node scripts/export-postcard-lookup.mjs",
+    "data:lookup:upload": "node scripts/upload-postcard-lookup.mjs"
   },
   "dependencies": {
     "@emotion/cache": "^11.14.0",

@@ -435,3 +435,8 @@ manifest.totalCount = Object.values(manifest.countries).reduce((sum, entry) => s
 
 await writeFile(join(OUTPUT_DIRECTORY, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
 process.stdout.write(`Manifest written: ${manifest.totalCount.toLocaleString()} total records\n`);
+
+if (!process.argv.includes('--skip-lookup')) {
+  process.stdout.write('Building the versioned GUID lookup index\n');
+  await import('./export-postcard-lookup.mjs');
+}

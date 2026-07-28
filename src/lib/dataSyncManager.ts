@@ -8,6 +8,7 @@ import {
   type LocalPostcard,
   type SyncMeta,
 } from '@/lib/localDB';
+import type { PostcardLookupConfig } from '@/lib/postcardLookup';
 
 export const LOCAL_DATA_CHANGED_EVENT = 'pikmin-local-data-changed';
 const DEFAULT_MANIFEST_URL = '/postcard-data/manifest.json';
@@ -26,6 +27,7 @@ export interface PostcardDataManifest {
   format: 'ndjson-v1' | 'v1';
   totalCount: number;
   countries: Record<string, ManifestCountry>;
+  lookup?: PostcardLookupConfig;
 }
 
 export interface DownloadProgress {
@@ -141,6 +143,7 @@ async function importNdjsonResponse(
     new TextDecoderStream() as unknown as TransformStream<Uint8Array, string>,
   ).getReader();
   let buffer = '';
+  let pendingRecordLines: string[] = [];
   let batch: LocalPostcard[] = [];
 
   const flush = async () => {
@@ -151,22 +154,48 @@ async function importNdjsonResponse(
     onProgress?.({ countryCode, loadedBytes, totalBytes: headerSize, importedCount, attempt });
   };
 
+  const consumeRecordLine = async (line: string) => {
+    if (pendingRecordLines.length === 0 && !line.trim()) return;
+    pendingRecordLines.push(line.replace(/\r$/, ''));
+    const candidates = pendingRecordLines.length === 1
+      ? pendingRecordLines
+      : [pendingRecordLines.join('\\n'), pendingRecordLines.join(' ')];
+    let parsed: CompactPostcard | undefined;
+    for (const candidate of candidates) {
+      try {
+        parsed = JSON.parse(candidate) as CompactPostcard;
+        break;
+      } catch {
+        // Some historical names contain a literal newline inside a JSON string.
+        // Wait for the next physical line, then retry with an escaped newline.
+      }
+    }
+    if (parsed !== undefined) {
+      batch.push(normalizePostcard(parsed, countryCode));
+      pendingRecordLines = [];
+      if (batch.length >= BATCH_SIZE) await flush();
+      return;
+    }
+    if (pendingRecordLines.join('\n').length > 1024 * 1024) {
+      throw new Error('明信片資料包含無法解析的超長 NDJSON 紀錄');
+    }
+  };
+
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
     buffer += value;
     let newline = buffer.indexOf('\n');
     while (newline >= 0) {
-      const line = buffer.slice(0, newline).trim();
+      const line = buffer.slice(0, newline);
       buffer = buffer.slice(newline + 1);
-      if (line) batch.push(normalizePostcard(JSON.parse(line) as CompactPostcard, countryCode));
-      if (batch.length >= BATCH_SIZE) await flush();
+      await consumeRecordLine(line);
       newline = buffer.indexOf('\n');
     }
   }
 
-  const finalLine = buffer.trim();
-  if (finalLine) batch.push(normalizePostcard(JSON.parse(finalLine) as CompactPostcard, countryCode));
+  if (buffer) await consumeRecordLine(buffer);
+  if (pendingRecordLines.length > 0) throw new Error('明信片 NDJSON 紀錄不完整');
   await flush();
   return importedCount;
 }

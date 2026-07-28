@@ -18,6 +18,16 @@ export interface SharedPostcardSnapshot {
   sub_region?: string;
 }
 
+export type PostcardLookupTuple = [
+  name: string,
+  latitude: number,
+  longitude: number,
+  imageUrl: string,
+  tags: string[],
+  countryCode: string,
+  subRegion: string,
+];
+
 type SnapshotV1 = [
   version: 1,
   name: string,
@@ -49,12 +59,66 @@ function decodeBase64Url(value: string): string {
 }
 
 function isValidImageUrl(value: string): boolean {
-  if (!value || value.length > MAX_IMAGE_URL_LENGTH) return false;
+  // A small number of source records legitimately have no image URL. They can
+  // still be opened by name/coordinates and should not break legacy links.
+  if (value === '') return true;
+  if (value.length > MAX_IMAGE_URL_LENGTH) return false;
   try {
-    return new URL(value).protocol === 'https:';
+    return ['http:', 'https:'].includes(new URL(value).protocol);
   } catch {
     return false;
   }
+}
+
+export function decodePostcardLookupTuple(
+  value: unknown,
+  guid: string,
+): SharedPostcardSnapshot | null {
+  if (
+    !guid
+    || guid.length > MAX_GUID_LENGTH
+    || !Array.isArray(value)
+    || value.length !== 7
+  ) return null;
+
+  const [name, lat, lng, imageUrl, tags, countryCodeValue, subRegionValue] = value;
+  if (
+    typeof name !== 'string'
+    || name.length === 0
+    || name.length > MAX_NAME_LENGTH
+    || typeof lat !== 'number'
+    || !Number.isFinite(lat)
+    || lat < -90
+    || lat > 90
+    || typeof lng !== 'number'
+    || !Number.isFinite(lng)
+    || lng < -180
+    || lng > 180
+    || typeof imageUrl !== 'string'
+    || !isValidImageUrl(imageUrl)
+    || !Array.isArray(tags)
+    || tags.length > MAX_TAGS
+    || tags.some((tag) => typeof tag !== 'string' || tag.length > MAX_TAG_LENGTH)
+    || typeof countryCodeValue !== 'string'
+    || (countryCodeValue !== '' && !/^[A-Z]{2}$/.test(countryCodeValue))
+    || typeof subRegionValue !== 'string'
+    || subRegionValue.length > MAX_SUB_REGION_LENGTH
+  ) {
+    return null;
+  }
+
+  const countryCode = countryCodeValue || undefined;
+  const subRegion = subRegionValue || undefined;
+  return {
+    guid,
+    name,
+    lat,
+    lng,
+    image_url: imageUrl,
+    tags: [...tags],
+    ...(countryCode ? { country_code: countryCode } : {}),
+    ...(subRegion ? { sub_region: subRegion } : {}),
+  };
 }
 
 export function encodePostcardSnapshot(postcard: SharedPostcardSnapshot): string {
@@ -95,47 +159,7 @@ export function decodePostcardSnapshot(
       return null;
     }
 
-    const [, name, lat, lng, imageUrl, tags, countryCodeValue, subRegionValue] = value;
-    if (
-      typeof name !== 'string'
-      || name.length === 0
-      || name.length > MAX_NAME_LENGTH
-      || typeof lat !== 'number'
-      || !Number.isFinite(lat)
-      || lat < -90
-      || lat > 90
-      || typeof lng !== 'number'
-      || !Number.isFinite(lng)
-      || lng < -180
-      || lng > 180
-      || typeof imageUrl !== 'string'
-      || !isValidImageUrl(imageUrl)
-      || !Array.isArray(tags)
-      || tags.length > MAX_TAGS
-      || tags.some((tag) => typeof tag !== 'string' || tag.length > MAX_TAG_LENGTH)
-    ) {
-      return null;
-    }
-
-    if (
-      typeof countryCodeValue !== 'string'
-      || (countryCodeValue !== '' && !/^[A-Z]{2}$/.test(countryCodeValue))
-      || typeof subRegionValue !== 'string'
-      || subRegionValue.length > MAX_SUB_REGION_LENGTH
-    ) return null;
-    const countryCode = countryCodeValue || undefined;
-    const subRegion = subRegionValue || undefined;
-
-    return {
-      guid,
-      name,
-      lat,
-      lng,
-      image_url: imageUrl,
-      tags: [...tags],
-      ...(countryCode ? { country_code: countryCode } : {}),
-      ...(subRegion ? { sub_region: subRegion } : {}),
-    };
+    return decodePostcardLookupTuple(value.slice(1), guid);
   } catch {
     return null;
   }

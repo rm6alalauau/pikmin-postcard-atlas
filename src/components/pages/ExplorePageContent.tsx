@@ -28,7 +28,11 @@ import PublicIcon from '@mui/icons-material/Public';
 import StorageOutlinedIcon from '@mui/icons-material/StorageOutlined';
 import { fetchTrendingPostcards } from '@/lib/supabase/api';
 import { fetchRandomPostcards, fetchAllTags, fetchPostcardByGuid, searchPostcards } from '@/lib/localPostcardAPI';
-import { getDownloadedCountries, LOCAL_DATA_CHANGED_EVENT } from '@/lib/dataSyncManager';
+import {
+  getDownloadedCountries,
+  getManifestUrl,
+  LOCAL_DATA_CHANGED_EVENT,
+} from '@/lib/dataSyncManager';
 import { cardUrl } from '@/lib/imageUtils';
 import { getSubRegionFromCoords, getSubRegionBoundingBox, getSubRegionNames, getSubRegionNameKey, REGION_GROUPS } from '@/lib/regions';
 import { useRegion } from '@/components/providers/RegionProvider';
@@ -40,6 +44,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import DataDownloadModal from '@/components/shared/DataDownloadModal';
 import type { TranslationKeys } from '@/lib/i18n';
 import { decodePostcardSnapshot } from '@/lib/sharedPostcard';
+import { fetchPostcardFromLookup } from '@/lib/postcardLookup';
 
 const MASONRY_BREAKPOINTS = {
   default: 4,
@@ -150,16 +155,29 @@ function ExplorePageContent() {
 
   // Check URL parameters
   useEffect(() => {
+    let active = true;
     const pGuid = searchParams.get('p');
     if (pGuid) {
       const snapshot = searchParams.get('s');
-      fetchPostcardByGuid(pGuid).then((card) => {
-        const resolvedCard = card ?? decodePostcardSnapshot(snapshot, pGuid);
-        if (resolvedCard) {
-          setSelectedPostcard(resolvedCard);
-          setModalOpen(true);
+      void (async () => {
+        let resolvedCard: Postcard | null = null;
+        try {
+          resolvedCard = await fetchPostcardByGuid(pGuid);
+        } catch (error) {
+          console.error('Failed to read the shared postcard from local data:', error);
         }
-      });
+        resolvedCard ??= decodePostcardSnapshot(snapshot, pGuid);
+        if (!resolvedCard) {
+          try {
+            resolvedCard = await fetchPostcardFromLookup(pGuid, getManifestUrl());
+          } catch (error) {
+            console.error('Failed to read the shared postcard lookup index:', error);
+          }
+        }
+        if (!active || !resolvedCard) return;
+        setSelectedPostcard(resolvedCard);
+        setModalOpen(true);
+      })();
     }
     const tagParam = searchParams.get('tag');
     if (tagParam) {
@@ -167,6 +185,9 @@ function ExplorePageContent() {
       setTrendingMode(false);
     }
     setParamsReady(true);
+    return () => {
+      active = false;
+    };
   }, [searchParams]);
 
   const [submittedSearch, setSubmittedSearch] = useState('');
