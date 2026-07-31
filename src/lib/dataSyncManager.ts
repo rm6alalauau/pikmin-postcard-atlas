@@ -10,6 +10,7 @@ import {
   type SyncMeta,
 } from '@/lib/localDB';
 import type { PostcardLookupConfig } from '@/lib/postcardLookup';
+import { inspectGzipStream } from '@/lib/gzipStream';
 
 export const LOCAL_DATA_CHANGED_EVENT = 'pikmin-local-data-changed';
 const DEFAULT_MANIFEST_URL = '/postcard-data/manifest.json';
@@ -142,12 +143,13 @@ async function importNdjsonResponse(
     }),
   );
 
-  let contentStream: ReadableStream<Uint8Array> = measuredStream;
-  if (!browserDecodedGzip) {
+  const inspected = await inspectGzipStream(measuredStream);
+  let contentStream = inspected.stream;
+  if (inspected.isGzip) {
     if (typeof DecompressionStream === 'undefined') {
       throw new Error('此瀏覽器不支援 gzip 串流解壓，請更新瀏覽器');
     }
-    contentStream = measuredStream.pipeThrough(
+    contentStream = inspected.stream.pipeThrough(
       new DecompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>,
     );
   }
