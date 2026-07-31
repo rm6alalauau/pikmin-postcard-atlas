@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "data:export": "node scripts/export-postcard-bundles.mjs",
+    "data:export:us": "node scripts/export-us-state-bundles.mjs",
     "data:lookup": "node scripts/export-postcard-lookup.mjs",
     "data:lookup:upload": "node scripts/upload-postcard-lookup.mjs"
   },

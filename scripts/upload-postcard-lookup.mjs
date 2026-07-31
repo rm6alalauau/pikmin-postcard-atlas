@@ -13,6 +13,11 @@ function argumentValue(name) {
   return process.argv.find((value) => value.startsWith(prefix))?.slice(prefix.length);
 }
 
+function argumentValues(name) {
+  const prefix = `--${name}=`;
+  return process.argv.filter((value) => value.startsWith(prefix)).map((value) => value.slice(prefix.length));
+}
+
 function ensureChildPath(parent, child) {
   const childRelative = relative(parent, child);
   if (!childRelative || childRelative.startsWith(`..${sep}`) || childRelative === '..') {
@@ -114,7 +119,7 @@ async function uploadViaApi(file, key, metadata) {
         'Cache-Control': metadata.cacheControl,
       },
       body,
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(120_000),
     },
   );
   if (!response.ok) {
@@ -149,6 +154,10 @@ async function uploadObject(file, key, metadata) {
 
 const manifestPath = join(dataDirectory, 'manifest.json');
 const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+const bundleCountryCodes = argumentValues('countries')
+  .flatMap((value) => value.split(','))
+  .map((value) => value.trim().toUpperCase())
+  .filter(Boolean);
 const lookup = manifest.lookup;
 if (
   lookup?.format !== 'guid-shard-json-v1'
@@ -183,6 +192,35 @@ if (
   || report.shards.length !== SHARD_COUNT
 ) throw new Error('Lookup verification report does not match the manifest');
 const reportShards = new Map(report.shards.map((entry) => [entry.shard, entry]));
+
+const bundleUploads = [];
+for (const countryCode of bundleCountryCodes) {
+  const country = manifest.countries[countryCode];
+  if (!country) throw new Error(`Manifest does not contain ${countryCode}`);
+  const entries = country.parts
+    ? Object.entries(country.parts).map(([partCode, entry]) => ({ partCode, entry }))
+    : [{ partCode: '', entry: country }];
+  for (const { partCode, entry } of entries) {
+    if (!entry.url || entry.count <= 0) continue;
+    const relativeUrl = entry.url.replace(/^\.\//, '');
+    const file = resolve(dataDirectory, relativeUrl);
+    ensureChildPath(dataDirectory, file);
+    const fileStats = await stat(file);
+    const checksumMatch = String(entry.checksum ?? '').match(/^sha256:([a-f0-9]{64})$/);
+    if (!checksumMatch || fileStats.size !== entry.sizeBytes) {
+      throw new Error(`Invalid ${countryCode}${partCode ? `:${partCode}` : ''} bundle metadata`);
+    }
+    const bytes = await readFile(file);
+    if (createHash('sha256').update(bytes).digest('hex') !== checksumMatch[1]) {
+      throw new Error(`Checksum mismatch: ${file}`);
+    }
+    bundleUploads.push({
+      label: `${countryCode}${partCode ? `:${partCode}` : ''}`,
+      file,
+      key: `${prefix}/${relativeUrl.replace(/\\/g, '/')}`,
+    });
+  }
+}
 
 const shards = [];
 for (let index = 0; index < SHARD_COUNT; index += 1) {
@@ -219,6 +257,23 @@ if (shards.reduce((sum, shard) => sum + reportShards.get(shard.name).count, 0) !
 }
 
 const startedAt = Date.now();
+if (bundleUploads.length > 0) {
+  process.stdout.write(`Uploading ${bundleUploads.length} postcard data bundles before the lookup index\n`);
+  let uploadedBundles = 0;
+  while (uploadedBundles < bundleUploads.length) {
+    const batchEnd = Math.min(uploadedBundles + Math.min(concurrency, 4), bundleUploads.length);
+    await Promise.all(bundleUploads.slice(uploadedBundles, batchEnd).map((bundle) => retry(
+      () => uploadObject(bundle.file, bundle.key, {
+        contentType: 'application/x-ndjson; charset=utf-8',
+        contentEncoding: 'gzip',
+        cacheControl: 'public, max-age=300, must-revalidate',
+      }),
+      bundle.label,
+    )));
+    uploadedBundles = batchEnd;
+    process.stdout.write(`Uploaded ${uploadedBundles}/${bundleUploads.length} data bundles\n`);
+  }
+}
 const uploadShard = async (shard) => {
   await retry(
     () => uploadObject(shard.file, shard.key, {

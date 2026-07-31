@@ -51,17 +51,25 @@ function percentile(values, fraction) {
 function sourceFingerprint(manifest) {
   const countries = Object.entries(manifest.countries)
     .sort(([left], [right]) => left.localeCompare(right))
-    .map(([countryCode, entry]) => [
-      countryCode,
-      entry.url,
-      entry.count,
-      entry.sizeBytes,
-      entry.checksum ?? '',
-    ]);
+    .map(([countryCode, entry]) => [countryCode, ...bundleEntries(entry).map((bundle) => [
+      bundle.code,
+      bundle.entry.url,
+      bundle.entry.count,
+      bundle.entry.sizeBytes,
+      bundle.entry.checksum ?? '',
+    ])]);
   return createHash('sha256')
     .update(JSON.stringify({ format: FORMAT, hash: HASH, countries }))
     .digest('hex')
     .slice(0, 24);
+}
+
+function bundleEntries(entry) {
+  if (!entry.parts) return [{ code: '', entry }];
+  return Object.entries(entry.parts)
+    .filter(([, part]) => part.url && part.count > 0)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([code, part]) => ({ code, entry: part }));
 }
 
 function artifactVersion(shardMetrics) {
@@ -216,41 +224,45 @@ async function stageRecords(manifest, dataDirectory, stagingDirectory) {
       .sort(([left], [right]) => left.localeCompare(right));
     for (const [countryCodeValue, entry] of countryEntries) {
       const countryCode = countryCodeValue.toUpperCase();
-      const bundlePath = localBundlePath(dataDirectory, entry.url);
-      const bundleStats = await stat(bundlePath);
-      if (bundleStats.size !== entry.sizeBytes) {
-        throw new Error(
-          `${countryCode} bundle size mismatch: manifest=${entry.sizeBytes}, file=${bundleStats.size}`,
-        );
-      }
-      const checksumMatch = String(entry.checksum ?? '').match(/^sha256:([a-f0-9]{64})$/);
-      if (!checksumMatch) throw new Error(`${countryCode} is missing a valid SHA-256 checksum`);
-      const actualChecksum = await sha256File(bundlePath);
-      if (actualChecksum !== checksumMatch[1]) {
-        throw new Error(`${countryCode} bundle checksum mismatch`);
-      }
       let countryCount = 0;
       process.stdout.write(`Hashing ${countryCode} (${entry.count.toLocaleString()} records)\n`);
 
-      for await (const value of readPossiblyWrappedNdjson(bundlePath, (repair) => {
-        repairedRecords.push({
-          countryCode,
-          file: basename(bundlePath),
-          line: repair.line,
-          guid: repair.value?.g ?? repair.value?.guid ?? '',
-        });
-      })) {
-        if (writerError) throw writerError;
-        const record = compactRecord(value, countryCode, bundlePath);
-        if (record[1][3] === '') missingImageCount += 1;
-        if (record[1][3].startsWith('http://')) httpImageCount += 1;
-        const shard = shardNumber(record[0]);
-        const group = shard >>> 6;
-        if (!writers[group].write(`${JSON.stringify(record)}\n`)) {
-          await once(writers[group], 'drain');
+      for (const bundle of bundleEntries(entry)) {
+        const bundlePath = localBundlePath(dataDirectory, bundle.entry.url);
+        const bundleStats = await stat(bundlePath);
+        if (bundleStats.size !== bundle.entry.sizeBytes) {
+          throw new Error(
+            `${countryCode}${bundle.code ? `:${bundle.code}` : ''} bundle size mismatch: `
+              + `manifest=${bundle.entry.sizeBytes}, file=${bundleStats.size}`,
+          );
         }
-        countryCount += 1;
-        totalCount += 1;
+        const checksumMatch = String(bundle.entry.checksum ?? '').match(/^sha256:([a-f0-9]{64})$/);
+        if (!checksumMatch) throw new Error(`${countryCode}:${bundle.code} is missing a valid SHA-256 checksum`);
+        const actualChecksum = await sha256File(bundlePath);
+        if (actualChecksum !== checksumMatch[1]) {
+          throw new Error(`${countryCode}:${bundle.code} bundle checksum mismatch`);
+        }
+
+        for await (const value of readPossiblyWrappedNdjson(bundlePath, (repair) => {
+          repairedRecords.push({
+            countryCode,
+            file: basename(bundlePath),
+            line: repair.line,
+            guid: repair.value?.g ?? repair.value?.guid ?? '',
+          });
+        })) {
+          if (writerError) throw writerError;
+          const record = compactRecord(value, countryCode, bundlePath);
+          if (record[1][3] === '') missingImageCount += 1;
+          if (record[1][3].startsWith('http://')) httpImageCount += 1;
+          const shard = shardNumber(record[0]);
+          const group = shard >>> 6;
+          if (!writers[group].write(`${JSON.stringify(record)}\n`)) {
+            await once(writers[group], 'drain');
+          }
+          countryCount += 1;
+          totalCount += 1;
+        }
       }
 
       if (countryCount !== entry.count) {

@@ -2,6 +2,7 @@ import 'client-only';
 
 import {
   deleteCountryPostcards,
+  deleteCountrySubRegionPostcards,
   getAllSyncMeta,
   putPostcardBatch,
   putSyncMeta,
@@ -15,7 +16,19 @@ const DEFAULT_MANIFEST_URL = '/postcard-data/manifest.json';
 const BATCH_SIZE = 5_000;
 
 export interface ManifestCountry {
-  url: string;
+  url?: string;
+  count: number;
+  sizeBytes: number;
+  checksum?: string;
+  updatedAt?: string;
+  parts?: Record<string, ManifestDataPart>;
+}
+
+export interface ManifestDataPart {
+  name: string;
+  nameKey?: string;
+  status: 'available' | 'in_progress' | 'unavailable';
+  url?: string;
   count: number;
   sizeBytes: number;
   checksum?: string;
@@ -201,17 +214,69 @@ async function importNdjsonResponse(
 }
 
 async function downloadOnce(
-  manifest: PostcardDataManifest,
+  entry: ManifestCountry | ManifestDataPart,
   countryCode: string,
+  syncKey: string,
+  subRegion: string | undefined,
   attempt: number,
   onProgress?: (progress: DownloadProgress) => void,
 ): Promise<number> {
-  const entry = manifest.countries[countryCode];
-  if (!entry) throw new Error(`資料清單中沒有 ${countryCode}`);
+  if (!entry.url) throw new Error(`資料清單中沒有 ${syncKey} 的下載檔`);
   const response = await fetch(resolveBundleUrl(entry.url), { cache: 'no-store' });
   if (!response.ok) throw new Error(`下載失敗 (${response.status})`);
-  await deleteCountryPostcards(countryCode);
+  if (subRegion) {
+    await deleteCountrySubRegionPostcards(countryCode, subRegion, syncKey);
+  } else {
+    await deleteCountryPostcards(countryCode);
+  }
   return importNdjsonResponse(response, countryCode, attempt, entry.sizeBytes, onProgress);
+}
+
+async function downloadEntry(
+  manifest: PostcardDataManifest,
+  countryCode: string,
+  entry: ManifestCountry | ManifestDataPart,
+  syncKey: string,
+  subRegion: string | undefined,
+  onProgress?: (progress: DownloadProgress) => void,
+): Promise<SyncMeta> {
+  const delays = [0, 2_000, 4_000];
+  let lastError: unknown;
+
+  for (let index = 0; index < delays.length; index += 1) {
+    if (delays[index]) await new Promise((resolve) => setTimeout(resolve, delays[index]));
+    try {
+      const count = await downloadOnce(
+        entry,
+        countryCode,
+        syncKey,
+        subRegion,
+        index + 1,
+        onProgress,
+      );
+      if (entry.count > 0 && count !== entry.count) {
+        throw new Error(`資料筆數不符：預期 ${entry.count.toLocaleString()}，實際 ${count.toLocaleString()}`);
+      }
+      const meta: SyncMeta = {
+        key: syncKey,
+        version: entry.checksum || manifest.version,
+        count,
+        downloadedAt: new Date().toISOString(),
+        sizeBytes: entry.sizeBytes,
+      };
+      await putSyncMeta(meta);
+      announceDataChange(countryCode);
+      return meta;
+    } catch (error) {
+      lastError = error;
+      if (subRegion) {
+        await deleteCountrySubRegionPostcards(countryCode, subRegion, syncKey);
+      } else {
+        await deleteCountryPostcards(countryCode);
+      }
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('資料下載失敗');
 }
 
 export async function downloadCountry(
@@ -222,32 +287,34 @@ export async function downloadCountry(
   const normalizedCode = countryCode.toUpperCase();
   const entry = manifest.countries[normalizedCode];
   if (!entry) throw new Error(`不支援的國家代碼：${normalizedCode}`);
-  const delays = [0, 2_000, 4_000];
-  let lastError: unknown;
+  if (entry.parts) throw new Error(`${normalizedCode} 必須依地區下載`);
+  return downloadEntry(manifest, normalizedCode, entry, normalizedCode, undefined, onProgress);
+}
 
-  for (let index = 0; index < delays.length; index += 1) {
-    if (delays[index]) await new Promise((resolve) => setTimeout(resolve, delays[index]));
-    try {
-      const count = await downloadOnce(manifest, normalizedCode, index + 1, onProgress);
-      if (entry.count > 0 && count !== entry.count) {
-        throw new Error(`資料筆數不符：預期 ${entry.count.toLocaleString()}，實際 ${count.toLocaleString()}`);
-      }
-      const meta: SyncMeta = {
-        key: normalizedCode,
-        version: entry.checksum || manifest.version,
-        count,
-        downloadedAt: new Date().toISOString(),
-        sizeBytes: entry.sizeBytes,
-      };
-      await putSyncMeta(meta);
-      announceDataChange(normalizedCode);
-      return meta;
-    } catch (error) {
-      lastError = error;
-      await deleteCountryPostcards(normalizedCode);
-    }
+export function dataPartKey(countryCode: string, partCode: string): string {
+  return `${countryCode.toUpperCase()}:${partCode.toUpperCase()}`;
+}
+
+export async function downloadCountryPart(
+  manifest: PostcardDataManifest,
+  countryCode: string,
+  partCode: string,
+  onProgress?: (progress: DownloadProgress) => void,
+): Promise<SyncMeta> {
+  const normalizedCountry = countryCode.toUpperCase();
+  const normalizedPart = partCode.toUpperCase();
+  const part = manifest.countries[normalizedCountry]?.parts?.[normalizedPart];
+  if (!part || part.status !== 'available' || !part.url) {
+    throw new Error(`目前無法下載 ${normalizedCountry}:${normalizedPart}`);
   }
-  throw lastError instanceof Error ? lastError : new Error('資料下載失敗');
+  return downloadEntry(
+    manifest,
+    normalizedCountry,
+    part,
+    dataPartKey(normalizedCountry, normalizedPart),
+    part.name,
+    onProgress,
+  );
 }
 
 export async function removeCountry(countryCode: string): Promise<void> {
@@ -256,13 +323,29 @@ export async function removeCountry(countryCode: string): Promise<void> {
   announceDataChange(normalizedCode);
 }
 
+export async function removeCountryPart(
+  countryCode: string,
+  partCode: string,
+  subRegion: string,
+): Promise<void> {
+  const normalizedCountry = countryCode.toUpperCase();
+  await deleteCountrySubRegionPostcards(
+    normalizedCountry,
+    subRegion,
+    dataPartKey(normalizedCountry, partCode),
+  );
+  announceDataChange(normalizedCountry);
+}
+
 export async function getDownloadedCountries(): Promise<SyncMeta[]> {
   return getAllSyncMeta();
 }
 
 export function hasUpdate(meta: SyncMeta | undefined, manifest: PostcardDataManifest): boolean {
   if (!meta) return false;
-  const entry = manifest.countries[meta.key];
+  const [countryCode, partCode] = meta.key.split(':', 2);
+  const country = manifest.countries[countryCode];
+  const entry = partCode ? country?.parts?.[partCode] : country;
   if (!entry) return false;
   const expectedVersion = entry.checksum || manifest.version;
   if (meta.version === expectedVersion || meta.version === manifest.version) return false;

@@ -3,6 +3,7 @@
 // =============================================
 
 import { haversineMeters } from '@/lib/geoUtils';
+import usStates from '@/data/us-states.json';
 
 export interface SubRegion {
   name: string;     // 原文名稱
@@ -289,6 +290,17 @@ export const UK_SUB_REGIONS: SubRegion[] = [
   { name: 'Northern Ireland', nameKey: 'subregion.gb.northern_ireland', minLat: 54.0, maxLat: 55.3, minLng: -8.2, maxLng: -5.4 },
 ];
 
+// ===================== 美國 =====================
+export const US_SUB_REGIONS: SubRegion[] = usStates.map((state) => ({
+  name: state.name,
+  nameKey: state.nameKey,
+  center: state.center as [number, number],
+  minLat: state.minLat,
+  maxLat: state.maxLat,
+  minLng: state.minLng,
+  maxLng: state.maxLng,
+}));
+
 // ===================== 所有區域 =====================
 export const ALL_REGIONS: Region[] = [
   {
@@ -383,6 +395,13 @@ export const ALL_REGIONS: Region[] = [
     subRegions: BRAZIL_SUB_REGIONS,
   },
   {
+    code: 'US',
+    nameKey: 'region.US',
+    flag: '🇺🇸',
+    center: [39.8283, -98.5795],
+    subRegions: US_SUB_REGIONS,
+  },
+  {
     code: 'GB',
     nameKey: 'region.GB',
     flag: '🇬🇧',
@@ -404,7 +423,7 @@ export const REGION_GROUPS: RegionGroup[] = [
   { labelKey: 'region_group.southeast_asia', codes: ['MY', 'SG', 'TH', 'VN'] },
   { labelKey: 'region_group.middle_east_africa', codes: ['EG'] },
   { labelKey: 'region_group.europe', codes: ['GB', 'GR', 'IS', 'FI'] },
-  { labelKey: 'region_group.americas', codes: ['BR'] },
+  { labelKey: 'region_group.americas', codes: ['BR', 'US'] },
 ];
 
 export function getSubRegionFromCoords(regionCode: string, lat: number, lng: number): string {

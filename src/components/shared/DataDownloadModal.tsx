@@ -5,6 +5,7 @@ import {
   Alert,
   Box,
   Button,
+  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -22,10 +23,13 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import { ALL_REGIONS } from '@/lib/regions';
 import {
   downloadCountry,
+  downloadCountryPart,
+  dataPartKey,
   fetchManifest,
   getDownloadedCountries,
   hasUpdate,
   removeCountry,
+  removeCountryPart,
   type DownloadProgress,
   type PostcardDataManifest,
 } from '@/lib/dataSyncManager';
@@ -76,13 +80,15 @@ export default function DataDownloadModal({ open, onClose }: DataDownloadModalPr
     if (open) void refresh();
   }, [open, refresh]);
 
-  const handleDownload = async (countryCode: string) => {
+  const handleDownload = async (countryCode: string, partCode?: string) => {
     if (!manifest) return;
-    setBusyCountry(countryCode);
+    const key = partCode ? dataPartKey(countryCode, partCode) : countryCode;
+    setBusyCountry(key);
     setProgress(null);
     setError('');
     try {
-      await downloadCountry(manifest, countryCode, setProgress);
+      if (partCode) await downloadCountryPart(manifest, countryCode, partCode, setProgress);
+      else await downloadCountry(manifest, countryCode, setProgress);
       setDownloaded(await getDownloadedCountries());
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : '下載失敗');
@@ -91,11 +97,18 @@ export default function DataDownloadModal({ open, onClose }: DataDownloadModalPr
     }
   };
 
-  const handleRemove = async (countryCode: string) => {
-    setBusyCountry(countryCode);
+  const handleRemove = async (countryCode: string, partCode?: string) => {
+    const key = partCode ? dataPartKey(countryCode, partCode) : countryCode;
+    setBusyCountry(key);
     setError('');
     try {
-      await removeCountry(countryCode);
+      if (partCode) {
+        const part = manifest?.countries[countryCode]?.parts?.[partCode];
+        if (!part) throw new Error(`找不到 ${key} 的資料設定`);
+        await removeCountryPart(countryCode, partCode, part.name);
+      } else {
+        await removeCountry(countryCode);
+      }
       setDownloaded(await getDownloadedCountries());
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : '刪除失敗');
@@ -125,6 +138,74 @@ export default function DataDownloadModal({ open, onClose }: DataDownloadModalPr
           <List disablePadding>
             {ALL_REGIONS.filter((region) => manifest?.countries[region.code]).map((region) => {
               const entry = manifest!.countries[region.code];
+              if (entry.parts) {
+                return (
+                  <React.Fragment key={region.code}>
+                    <ListItem disableGutters sx={{ pt: 2, pb: 0.5 }}>
+                      <ListItemText
+                        primary={`${region.flag} ${t(region.nameKey as TranslationKeys)}`}
+                        secondary={`${entry.count.toLocaleString()} · ${formatBytes(entry.sizeBytes)} · ${t('data.download_by_region')}`}
+                      />
+                    </ListItem>
+                    {Object.entries(entry.parts).map(([partCode, part]) => {
+                      const key = dataPartKey(region.code, partCode);
+                      const meta = downloadedMap.get(key);
+                      const updateAvailable = hasUpdate(meta, manifest!);
+                      const available = part.status === 'available' && Boolean(part.url);
+                      const statusLabel = part.status === 'in_progress'
+                        ? t('data.in_progress')
+                        : part.status === 'unavailable'
+                          ? t('data.unavailable')
+                          : null;
+                      return (
+                        <ListItem
+                          key={key}
+                          divider
+                          disableGutters
+                          sx={{ pl: 2 }}
+                          secondaryAction={
+                            available ? (
+                              <Stack direction="row" spacing={0.5}>
+                                <Button
+                                  size="small"
+                                  startIcon={meta ? <RefreshIcon /> : <CloudDownloadOutlinedIcon />}
+                                  disabled={Boolean(busyCountry)}
+                                  onClick={() => void handleDownload(region.code, partCode)}
+                                >
+                                  {meta ? (updateAvailable ? t('data.update') : t('data.redownload')) : t('data.download')}
+                                </Button>
+                                {meta && (
+                                  <Button
+                                    size="small"
+                                    color="error"
+                                    aria-label={`${t('data.delete')} ${key}`}
+                                    disabled={Boolean(busyCountry)}
+                                    onClick={() => void handleRemove(region.code, partCode)}
+                                  >
+                                    <DeleteOutlineIcon fontSize="small" />
+                                  </Button>
+                                )}
+                              </Stack>
+                            ) : (
+                              <Chip size="small" label={statusLabel} disabled />
+                            )
+                          }
+                        >
+                          <ListItemText
+                            primary={t((part.nameKey ?? `subregion.us.${partCode.toLowerCase()}`) as TranslationKeys)}
+                            secondary={
+                              meta
+                                ? `${meta.count.toLocaleString()} · ${formatBytes(meta.sizeBytes)}${updateAvailable ? ` · ${t('data.update_available')}` : ''}`
+                                : `${part.count.toLocaleString()} · ${formatBytes(part.sizeBytes)}`
+                            }
+                            sx={{ pr: 20 }}
+                          />
+                        </ListItem>
+                      );
+                    })}
+                  </React.Fragment>
+                );
+              }
               const meta = downloadedMap.get(region.code);
               const updateAvailable = hasUpdate(meta, manifest!);
               return (

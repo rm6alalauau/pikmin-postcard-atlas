@@ -1,17 +1,31 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Box, Button, LinearProgress, Stack, Typography } from '@mui/material';
+import {
+  Alert,
+  Box,
+  Button,
+  FormControl,
+  InputLabel,
+  LinearProgress,
+  MenuItem,
+  Select,
+  Stack,
+  Typography,
+} from '@mui/material';
 import CloudDownloadOutlinedIcon from '@mui/icons-material/CloudDownloadOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import {
   downloadCountry,
+  downloadCountryPart,
+  dataPartKey,
   fetchManifest,
   getDownloadedCountries,
   hasUpdate,
   LOCAL_DATA_CHANGED_EVENT,
   removeCountry,
+  removeCountryPart,
   type DownloadProgress,
   type PostcardDataManifest,
 } from '@/lib/dataSyncManager';
@@ -34,7 +48,8 @@ function formatBytes(bytes: number): string {
 export default function CountryDataControls({ countryCode }: CountryDataControlsProps) {
   const { t } = useLocale();
   const [manifest, setManifest] = useState<PostcardDataManifest | null>(null);
-  const [meta, setMeta] = useState<SyncMeta | undefined>();
+  const [downloaded, setDownloaded] = useState<SyncMeta[]>([]);
+  const [selectedPartCode, setSelectedPartCode] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<DownloadProgress | null>(null);
@@ -54,7 +69,15 @@ export default function CountryDataControls({ countryCode }: CountryDataControls
         getDownloadedCountries(),
       ]);
       setManifest(nextManifest);
-      setMeta(downloaded.find((candidate) => candidate.key === countryCode));
+      setDownloaded(downloaded);
+      const parts = nextManifest.countries[countryCode]?.parts;
+      if (parts) {
+        setSelectedPartCode((current) => (
+          current && parts[current]
+            ? current
+            : Object.entries(parts).find(([, part]) => part.status === 'available')?.[0] ?? Object.keys(parts)[0] ?? ''
+        ));
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : t('common.error'));
     } finally {
@@ -76,6 +99,9 @@ export default function CountryDataControls({ countryCode }: CountryDataControls
   }, [countryCode, refresh]);
 
   const entry = manifest?.countries[countryCode];
+  const selectedPart = selectedPartCode ? entry?.parts?.[selectedPartCode] : undefined;
+  const selectedKey = selectedPart ? dataPartKey(countryCode, selectedPartCode) : countryCode;
+  const meta = downloaded.find((candidate) => candidate.key === selectedKey);
   const updateAvailable = manifest ? hasUpdate(meta, manifest) : false;
 
   const handleDownload = async () => {
@@ -84,7 +110,12 @@ export default function CountryDataControls({ countryCode }: CountryDataControls
     setProgress(null);
     setError('');
     try {
-      setMeta(await downloadCountry(manifest, countryCode, setProgress));
+      if (selectedPart) {
+        await downloadCountryPart(manifest, countryCode, selectedPartCode, setProgress);
+      } else {
+        await downloadCountry(manifest, countryCode, setProgress);
+      }
+      setDownloaded(await getDownloadedCountries());
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : t('common.error'));
     } finally {
@@ -96,8 +127,12 @@ export default function CountryDataControls({ countryCode }: CountryDataControls
     setBusy(true);
     setError('');
     try {
-      await removeCountry(countryCode);
-      setMeta(undefined);
+      if (selectedPart) {
+        await removeCountryPart(countryCode, selectedPartCode, selectedPart.name);
+      } else {
+        await removeCountry(countryCode);
+      }
+      setDownloaded(await getDownloadedCountries());
       setProgress(null);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : t('common.error'));
@@ -108,6 +143,30 @@ export default function CountryDataControls({ countryCode }: CountryDataControls
 
   return (
     <Box sx={{ mt: 2, p: 1.5, borderRadius: 3, bgcolor: 'action.hover' }}>
+      {entry?.parts && (
+        <FormControl fullWidth size="small" sx={{ mb: 1.5 }}>
+          <InputLabel id="offline-data-part-label">{t('data.select_region')}</InputLabel>
+          <Select
+            labelId="offline-data-part-label"
+            value={selectedPartCode}
+            label={t('data.select_region')}
+            disabled={loading || busy}
+            onChange={(event) => setSelectedPartCode(event.target.value)}
+          >
+            {Object.entries(entry.parts).map(([partCode, part]) => (
+              <MenuItem
+                key={partCode}
+                value={partCode}
+                disabled={part.status !== 'available'}
+              >
+                {t((part.nameKey ?? `subregion.us.${partCode.toLowerCase()}`) as TranslationKeys)}
+                {part.status === 'in_progress' ? ` · ${t('data.in_progress')}` : ''}
+                {part.status === 'unavailable' ? ` · ${t('data.unavailable')}` : ''}
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+      )}
       <Box
         sx={{
           display: 'flex',
@@ -120,13 +179,14 @@ export default function CountryDataControls({ countryCode }: CountryDataControls
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="body2" fontWeight={700}>
             {region ? `${region.flag} ${t(region.nameKey as TranslationKeys)}` : countryCode}
+            {selectedPart ? ` · ${t((selectedPart.nameKey ?? `subregion.us.${selectedPartCode.toLowerCase()}`) as TranslationKeys)}` : ''}
           </Typography>
           <Typography variant="caption" color="text.secondary">
             {meta ? t('data.downloaded') : t('data.available')}
             {' · '}
-            {(meta?.count ?? entry?.count ?? 0).toLocaleString()}
+            {(meta?.count ?? selectedPart?.count ?? entry?.count ?? 0).toLocaleString()}
             {' · '}
-            {formatBytes(meta?.sizeBytes ?? entry?.sizeBytes ?? 0)}
+            {formatBytes(meta?.sizeBytes ?? selectedPart?.sizeBytes ?? entry?.sizeBytes ?? 0)}
             {updateAvailable ? ` · ${t('data.update_available')}` : ''}
           </Typography>
         </Box>
@@ -136,7 +196,7 @@ export default function CountryDataControls({ countryCode }: CountryDataControls
             variant="contained"
             disableElevation
             startIcon={meta ? <RefreshIcon /> : <CloudDownloadOutlinedIcon />}
-            disabled={loading || busy || !entry}
+            disabled={loading || busy || !entry || Boolean(entry.parts && (!selectedPart || selectedPart.status !== 'available' || !selectedPart.url))}
             onClick={() => void handleDownload()}
             sx={{ borderRadius: 3, flex: { xs: 1, sm: 'initial' } }}
           >

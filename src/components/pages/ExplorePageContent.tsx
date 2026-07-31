@@ -29,9 +29,11 @@ import StorageOutlinedIcon from '@mui/icons-material/StorageOutlined';
 import { fetchTrendingPostcards } from '@/lib/supabase/api';
 import { fetchRandomPostcards, fetchAllTags, fetchPostcardByGuid, searchPostcards } from '@/lib/localPostcardAPI';
 import {
+  fetchManifest,
   getDownloadedCountries,
   getManifestUrl,
   LOCAL_DATA_CHANGED_EVENT,
+  type PostcardDataManifest,
 } from '@/lib/dataSyncManager';
 import { cardUrl } from '@/lib/imageUtils';
 import { getSubRegionFromCoords, getSubRegionBoundingBox, getSubRegionNames, getSubRegionNameKey, REGION_GROUPS } from '@/lib/regions';
@@ -97,6 +99,7 @@ function ExplorePageContent() {
   const [dataModalOpen, setDataModalOpen] = useState(false);
   const [localDataRevision, setLocalDataRevision] = useState(0);
   const [downloadedCountryCodes, setDownloadedCountryCodes] = useState<Set<string> | null>(null);
+  const [dataManifest, setDataManifest] = useState<PostcardDataManifest | null>(null);
 
   const [searchInput, setSearchInput] = useState('');
   const [exactMatch, setExactMatch] = useState(false);
@@ -110,6 +113,7 @@ function ExplorePageContent() {
 
   // 動態取得可用子區域名稱
   const availableSubRegions = useMemo(() => getSubRegionNames(region), [region]);
+  const subRegionParts = dataManifest?.countries[region]?.parts;
 
   // 翻譯子區域名稱（如果有對應的 i18n key 就翻譯，否則用原文）
   const translateSR = (name: string, countryCode = region) => {
@@ -140,9 +144,12 @@ function ExplorePageContent() {
 
   useEffect(() => {
     let active = true;
-    getDownloadedCountries()
-      .then((countries) => {
-        if (active) setDownloadedCountryCodes(new Set(countries.map((country) => country.key)));
+    Promise.all([getDownloadedCountries(), fetchManifest()])
+      .then(([countries, manifest]) => {
+        if (active) {
+          setDownloadedCountryCodes(new Set(countries.map((country) => country.key.split(':', 1)[0])));
+          setDataManifest(manifest);
+        }
       })
       .catch((error) => {
         console.error('Failed to read downloaded countries:', error);
@@ -564,19 +571,32 @@ function ExplorePageContent() {
             variant={selectedSubRegion === null ? 'filled' : 'outlined'}
             sx={{ flexShrink: 0 }}
           />
-          {availableSubRegions.map((name) => (
-            <Chip
-              key={name}
-              label={translateSR(name)}
-              onClick={() => {
-                setSelectedSubRegion(selectedSubRegion === name ? null : name);
-                setTrendingMode(false);
-              }}
-              color={selectedSubRegion === name ? 'secondary' : 'default'}
-              variant={selectedSubRegion === name ? 'filled' : 'outlined'}
-              sx={{ flexShrink: 0 }}
-            />
-          ))}
+          {availableSubRegions.map((name) => {
+            const part = subRegionParts
+              ? Object.values(subRegionParts).find((candidate) => candidate.name === name)
+              : undefined;
+            const disabled = Boolean(part && part.status !== 'available');
+            const statusLabel = part?.status === 'in_progress'
+              ? t('data.in_progress')
+              : part?.status === 'unavailable'
+                ? t('data.unavailable')
+                : '';
+            return (
+              <Chip
+                key={name}
+                label={translateSR(name)}
+                title={statusLabel}
+                disabled={disabled}
+                onClick={() => {
+                  setSelectedSubRegion(selectedSubRegion === name ? null : name);
+                  setTrendingMode(false);
+                }}
+                color={selectedSubRegion === name ? 'secondary' : 'default'}
+                variant={selectedSubRegion === name ? 'filled' : 'outlined'}
+                sx={{ flexShrink: 0 }}
+              />
+            );
+          })}
         </Box>
       )}
 

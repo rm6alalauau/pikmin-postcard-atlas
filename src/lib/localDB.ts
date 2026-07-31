@@ -220,7 +220,34 @@ export async function deleteCountryPostcards(countryCode: string): Promise<void>
     transaction.objectStore(POSTCARDS_STORE).delete(cursor.primaryKey);
     cursor.continue();
   };
-  transaction.objectStore(SYNC_META_STORE).delete(countryCode);
+  const syncStore = transaction.objectStore(SYNC_META_STORE);
+  const syncRequest = syncStore.openKeyCursor();
+  syncRequest.onsuccess = () => {
+    const cursor = syncRequest.result;
+    if (!cursor) return;
+    const key = String(cursor.primaryKey);
+    if (key === countryCode || key.startsWith(`${countryCode}:`)) syncStore.delete(cursor.primaryKey);
+    cursor.continue();
+  };
+  await transactionDone(transaction);
+}
+
+export async function deleteCountrySubRegionPostcards(
+  countryCode: string,
+  subRegion: string,
+  syncKey: string,
+): Promise<void> {
+  const db = await openLocalDB();
+  const transaction = db.transaction([POSTCARDS_STORE, SYNC_META_STORE], 'readwrite');
+  const index = transaction.objectStore(POSTCARDS_STORE).index('by-country-sub-region');
+  const request = index.openKeyCursor(IDBKeyRange.only([countryCode, subRegion]));
+  request.onsuccess = () => {
+    const cursor = request.result;
+    if (!cursor) return;
+    transaction.objectStore(POSTCARDS_STORE).delete(cursor.primaryKey);
+    cursor.continue();
+  };
+  transaction.objectStore(SYNC_META_STORE).delete(syncKey);
   await transactionDone(transaction);
 }
 

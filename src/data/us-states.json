@@ -1,0 +1,730 @@
+[
+  {
+    "code": "AK",
+    "name": "Alaska",
+    "nameKey": "subregion.us.ak",
+    "center": [
+      61.301691000000005,
+      0.3158794999999941
+    ],
+    "minLat": 51.215567,
+    "maxLat": 71.387815,
+    "minLng": -179.146711,
+    "maxLng": 179.77847
+  },
+  {
+    "code": "AL",
+    "name": "Alabama",
+    "nameKey": "subregion.us.al",
+    "center": [
+      32.615681,
+      -86.6811535
+    ],
+    "minLat": 30.223334,
+    "maxLat": 35.008028,
+    "minLng": -88.473227,
+    "maxLng": -84.88908
+  },
+  {
+    "code": "AR",
+    "name": "Arkansas",
+    "nameKey": "subregion.us.ar",
+    "center": [
+      34.751945500000005,
+      -92.12946099999999
+    ],
+    "minLat": 33.004291,
+    "maxLat": 36.4996,
+    "minLng": -94.617919,
+    "maxLng": -89.641003
+  },
+  {
+    "code": "AS",
+    "name": "American Samoa",
+    "nameKey": "subregion.us.as",
+    "center": [
+      -12.7978165,
+      -169.616587
+    ],
+    "minLat": -14.548699,
+    "maxLat": -11.046934,
+    "minLng": -171.089874,
+    "maxLng": -168.1433
+  },
+  {
+    "code": "AZ",
+    "name": "Arizona",
+    "nameKey": "subregion.us.az",
+    "center": [
+      34.1682185,
+      -111.9308665
+    ],
+    "minLat": 31.332177,
+    "maxLat": 37.00426,
+    "minLng": -114.81651,
+    "maxLng": -109.045223
+  },
+  {
+    "code": "CA",
+    "name": "California",
+    "nameKey": "subregion.us.ca",
+    "center": [
+      37.27196,
+      -119.27040099999999
+    ],
+    "minLat": 32.534435,
+    "maxLat": 42.009485,
+    "minLng": -124.409591,
+    "maxLng": -114.131211
+  },
+  {
+    "code": "CO",
+    "name": "Colorado",
+    "nameKey": "subregion.us.co",
+    "center": [
+      38.997935,
+      -105.5508885
+    ],
+    "minLat": 36.992426,
+    "maxLat": 41.003444,
+    "minLng": -109.060253,
+    "maxLng": -102.041524
+  },
+  {
+    "code": "CT",
+    "name": "Connecticut",
+    "nameKey": "subregion.us.ct",
+    "center": [
+      41.5153655,
+      -72.7573845
+    ],
+    "minLat": 40.980144,
+    "maxLat": 42.050587,
+    "minLng": -73.727775,
+    "maxLng": -71.786994
+  },
+  {
+    "code": "DC",
+    "name": "District of Columbia",
+    "nameKey": "subregion.us.dc",
+    "center": [
+      38.8933775,
+      -77.014577
+    ],
+    "minLat": 38.791645,
+    "maxLat": 38.99511,
+    "minLng": -77.119759,
+    "maxLng": -76.909395
+  },
+  {
+    "code": "DE",
+    "name": "Delaware",
+    "nameKey": "subregion.us.de",
+    "center": [
+      39.1451015,
+      -75.41879850000001
+    ],
+    "minLat": 38.451196,
+    "maxLat": 39.839007,
+    "minLng": -75.788658,
+    "maxLng": -75.048939
+  },
+  {
+    "code": "FL",
+    "name": "Florida",
+    "nameKey": "subregion.us.fl",
+    "center": [
+      27.761096000000002,
+      -83.83315
+    ],
+    "minLat": 24.521304,
+    "maxLat": 31.000888,
+    "minLng": -87.634938,
+    "maxLng": -80.031362
+  },
+  {
+    "code": "GA",
+    "name": "Georgia",
+    "nameKey": "subregion.us.ga",
+    "center": [
+      32.6795475,
+      -83.2227715
+    ],
+    "minLat": 30.357851,
+    "maxLat": 35.001244,
+    "minLng": -85.605165,
+    "maxLng": -80.840378
+  },
+  {
+    "code": "GU",
+    "name": "Guam",
+    "nameKey": "subregion.us.gu",
+    "center": [
+      13.444286,
+      144.78739000000002
+    ],
+    "minLat": 13.234189,
+    "maxLat": 13.654383,
+    "minLng": 144.618068,
+    "maxLng": 144.956712
+  },
+  {
+    "code": "HI",
+    "name": "Hawaii",
+    "nameKey": "subregion.us.hi",
+    "center": [
+      23.656242,
+      -166.5707355
+    ],
+    "minLat": 18.910361,
+    "maxLat": 28.402123,
+    "minLng": -178.334698,
+    "maxLng": -154.806773
+  },
+  {
+    "code": "IA",
+    "name": "Iowa",
+    "nameKey": "subregion.us.ia",
+    "center": [
+      41.9384275,
+      -93.389341
+    ],
+    "minLat": 40.375659,
+    "maxLat": 43.501196,
+    "minLng": -96.638621,
+    "maxLng": -90.140061
+  },
+  {
+    "code": "ID",
+    "name": "Idaho",
+    "nameKey": "subregion.us.id",
+    "center": [
+      45.49456,
+      -114.1432955
+    ],
+    "minLat": 41.988209,
+    "maxLat": 49.000911,
+    "minLng": -117.243027,
+    "maxLng": -111.043564
+  },
+  {
+    "code": "IL",
+    "name": "Illinois",
+    "nameKey": "subregion.us.il",
+    "center": [
+      39.7393895,
+      -89.50413900000001
+    ],
+    "minLat": 36.970298,
+    "maxLat": 42.508481,
+    "minLng": -91.513079,
+    "maxLng": -87.495199
+  },
+  {
+    "code": "IN",
+    "name": "Indiana",
+    "nameKey": "subregion.us.in",
+    "center": [
+      39.766167,
+      -86.4412355
+    ],
+    "minLat": 37.771742,
+    "maxLat": 41.760592,
+    "minLng": -88.097892,
+    "maxLng": -84.784579
+  },
+  {
+    "code": "KS",
+    "name": "Kansas",
+    "nameKey": "subregion.us.ks",
+    "center": [
+      38.498089,
+      -98.3200785
+    ],
+    "minLat": 36.993016,
+    "maxLat": 40.003162,
+    "minLng": -102.051744,
+    "maxLng": -94.588413
+  },
+  {
+    "code": "KY",
+    "name": "Kentucky",
+    "nameKey": "subregion.us.ky",
+    "center": [
+      37.8222935,
+      -85.76824
+    ],
+    "minLat": 36.497129,
+    "maxLat": 39.147458,
+    "minLng": -89.571509,
+    "maxLng": -81.964971
+  },
+  {
+    "code": "LA",
+    "name": "Louisiana",
+    "nameKey": "subregion.us.la",
+    "center": [
+      30.974033000000002,
+      -91.430082
+    ],
+    "minLat": 28.928609,
+    "maxLat": 33.019457,
+    "minLng": -94.043147,
+    "maxLng": -88.817017
+  },
+  {
+    "code": "MA",
+    "name": "Massachusetts",
+    "nameKey": "subregion.us.ma",
+    "center": [
+      42.062276499999996,
+      -71.7182675
+    ],
+    "minLat": 41.237964,
+    "maxLat": 42.886589,
+    "minLng": -73.508142,
+    "maxLng": -69.928393
+  },
+  {
+    "code": "MD",
+    "name": "Maryland",
+    "nameKey": "subregion.us.md",
+    "center": [
+      38.81738,
+      -77.268295
+    ],
+    "minLat": 37.911717,
+    "maxLat": 39.723043,
+    "minLng": -79.487651,
+    "maxLng": -75.048939
+  },
+  {
+    "code": "ME",
+    "name": "Maine",
+    "nameKey": "subregion.us.me",
+    "center": [
+      45.218725,
+      -69.0169095
+    ],
+    "minLat": 42.977764,
+    "maxLat": 47.459686,
+    "minLng": -71.083924,
+    "maxLng": -66.949895
+  },
+  {
+    "code": "MI",
+    "name": "Michigan",
+    "nameKey": "subregion.us.mi",
+    "center": [
+      44.967459,
+      -86.415805
+    ],
+    "minLat": 41.696118,
+    "maxLat": 48.2388,
+    "minLng": -90.418136,
+    "maxLng": -82.413474
+  },
+  {
+    "code": "MN",
+    "name": "Minnesota",
+    "nameKey": "subregion.us.mn",
+    "center": [
+      46.4418635,
+      -93.366593
+    ],
+    "minLat": 43.499369,
+    "maxLat": 49.384358,
+    "minLng": -97.239209,
+    "maxLng": -89.493977
+  },
+  {
+    "code": "MO",
+    "name": "Missouri",
+    "nameKey": "subregion.us.mo",
+    "center": [
+      38.304661499999995,
+      -92.4367735
+    ],
+    "minLat": 35.995683,
+    "maxLat": 40.61364,
+    "minLng": -95.774704,
+    "maxLng": -89.098843
+  },
+  {
+    "code": "MP",
+    "name": "Commonwealth of the Northern Mariana Islands",
+    "nameKey": "subregion.us.mp",
+    "center": [
+      17.3318595,
+      145.475447
+    ],
+    "minLat": 14.110472,
+    "maxLat": 20.553247,
+    "minLng": 144.886369,
+    "maxLng": 146.064525
+  },
+  {
+    "code": "MS",
+    "name": "Mississippi",
+    "nameKey": "subregion.us.ms",
+    "center": [
+      32.585712,
+      -89.87644850000001
+    ],
+    "minLat": 30.175372,
+    "maxLat": 34.996052,
+    "minLng": -91.655009,
+    "maxLng": -88.097888
+  },
+  {
+    "code": "MT",
+    "name": "Montana",
+    "nameKey": "subregion.us.mt",
+    "center": [
+      46.679676,
+      -110.044359
+    ],
+    "minLat": 44.357962,
+    "maxLat": 49.00139,
+    "minLng": -116.049155,
+    "maxLng": -104.039563
+  },
+  {
+    "code": "NC",
+    "name": "North Carolina",
+    "nameKey": "subregion.us.nc",
+    "center": [
+      35.2152165,
+      -79.891245
+    ],
+    "minLat": 33.842316,
+    "maxLat": 36.588117,
+    "minLng": -84.321869,
+    "maxLng": -75.460621
+  },
+  {
+    "code": "ND",
+    "name": "North Dakota",
+    "nameKey": "subregion.us.nd",
+    "center": [
+      47.467814000000004,
+      -100.3017035
+    ],
+    "minLat": 45.935054,
+    "maxLat": 49.000574,
+    "minLng": -104.0489,
+    "maxLng": -96.554507
+  },
+  {
+    "code": "NE",
+    "name": "Nebraska",
+    "nameKey": "subregion.us.ne",
+    "center": [
+      41.500853,
+      -99.680902
+    ],
+    "minLat": 39.999998,
+    "maxLat": 43.001708,
+    "minLng": -104.053514,
+    "maxLng": -95.30829
+  },
+  {
+    "code": "NH",
+    "name": "New Hampshire",
+    "nameKey": "subregion.us.nh",
+    "center": [
+      44.001233,
+      -71.583934
+    ],
+    "minLat": 42.69699,
+    "maxLat": 45.305476,
+    "minLng": -72.557247,
+    "maxLng": -70.610621
+  },
+  {
+    "code": "NJ",
+    "name": "New Jersey",
+    "nameKey": "subregion.us.nj",
+    "center": [
+      40.142971,
+      -74.7265825
+    ],
+    "minLat": 38.928519,
+    "maxLat": 41.357423,
+    "minLng": -75.559537,
+    "maxLng": -73.893628
+  },
+  {
+    "code": "NM",
+    "name": "New Mexico",
+    "nameKey": "subregion.us.nm",
+    "center": [
+      34.1662665,
+      -106.02606850000001
+    ],
+    "minLat": 31.332301,
+    "maxLat": 37.000232,
+    "minLng": -109.050173,
+    "maxLng": -103.001964
+  },
+  {
+    "code": "NV",
+    "name": "Nevada",
+    "nameKey": "subregion.us.nv",
+    "center": [
+      38.502032,
+      -117.02305150000001
+    ],
+    "minLat": 35.001857,
+    "maxLat": 42.002207,
+    "minLng": -120.006455,
+    "maxLng": -114.039648
+  },
+  {
+    "code": "NY",
+    "name": "New York",
+    "nameKey": "subregion.us.ny",
+    "center": [
+      42.7559765,
+      -75.80931749999999
+    ],
+    "minLat": 40.496103,
+    "maxLat": 45.01585,
+    "minLng": -79.762152,
+    "maxLng": -71.856483
+  },
+  {
+    "code": "OH",
+    "name": "Ohio",
+    "nameKey": "subregion.us.oh",
+    "center": [
+      40.190183000000005,
+      -82.66942499999999
+    ],
+    "minLat": 38.403202,
+    "maxLat": 41.977164,
+    "minLng": -84.820157,
+    "maxLng": -80.518693
+  },
+  {
+    "code": "OK",
+    "name": "Oklahoma",
+    "nameKey": "subregion.us.ok",
+    "center": [
+      35.309019500000005,
+      -98.7166135
+    ],
+    "minLat": 33.615833,
+    "maxLat": 37.002206,
+    "minLng": -103.002565,
+    "maxLng": -94.430662
+  },
+  {
+    "code": "OR",
+    "name": "Oregon",
+    "nameKey": "subregion.us.or",
+    "center": [
+      44.141313999999994,
+      -120.51487399999999
+    ],
+    "minLat": 41.991794,
+    "maxLat": 46.290834,
+    "minLng": -124.566244,
+    "maxLng": -116.463504
+  },
+  {
+    "code": "PA",
+    "name": "Pennsylvania",
+    "nameKey": "subregion.us.pa",
+    "center": [
+      40.99483,
+      -77.6047035
+    ],
+    "minLat": 39.7198,
+    "maxLat": 42.26986,
+    "minLng": -80.519891,
+    "maxLng": -74.689516
+  },
+  {
+    "code": "PR",
+    "name": "Puerto Rico",
+    "nameKey": "subregion.us.pr",
+    "center": [
+      18.1996515,
+      -66.58324049999999
+    ],
+    "minLat": 17.88328,
+    "maxLat": 18.516023,
+    "minLng": -67.945404,
+    "maxLng": -65.221077
+  },
+  {
+    "code": "RI",
+    "name": "Rhode Island",
+    "nameKey": "subregion.us.ri",
+    "center": [
+      41.582568499999994,
+      -71.491671
+    ],
+    "minLat": 41.146339,
+    "maxLat": 42.018798,
+    "minLng": -71.862772,
+    "maxLng": -71.12057
+  },
+  {
+    "code": "SC",
+    "name": "South Carolina",
+    "nameKey": "subregion.us.sc",
+    "center": [
+      33.6264975,
+      -80.950617
+    ],
+    "minLat": 32.037593,
+    "maxLat": 35.215402,
+    "minLng": -83.35391,
+    "maxLng": -78.547324
+  },
+  {
+    "code": "SD",
+    "name": "South Dakota",
+    "nameKey": "subregion.us.sd",
+    "center": [
+      44.2125425,
+      -100.24723399999999
+    ],
+    "minLat": 42.479635,
+    "maxLat": 45.94545,
+    "minLng": -104.057879,
+    "maxLng": -96.436589
+  },
+  {
+    "code": "TN",
+    "name": "Tennessee",
+    "nameKey": "subregion.us.tn",
+    "center": [
+      35.830545,
+      -85.9786765
+    ],
+    "minLat": 34.982972,
+    "maxLat": 36.678118,
+    "minLng": -90.310453,
+    "maxLng": -81.6469
+  },
+  {
+    "code": "TX",
+    "name": "Texas",
+    "nameKey": "subregion.us.tx",
+    "center": [
+      31.1690405,
+      -100.07696899999999
+    ],
+    "minLat": 25.837377,
+    "maxLat": 36.500704,
+    "minLng": -106.645646,
+    "maxLng": -93.508292
+  },
+  {
+    "code": "UT",
+    "name": "Utah",
+    "nameKey": "subregion.us.ut",
+    "center": [
+      39.499835000000004,
+      -111.54701
+    ],
+    "minLat": 36.997968,
+    "maxLat": 42.001702,
+    "minLng": -114.052962,
+    "maxLng": -109.041058
+  },
+  {
+    "code": "VA",
+    "name": "Virginia",
+    "nameKey": "subregion.us.va",
+    "center": [
+      38.003375,
+      -79.458932
+    ],
+    "minLat": 36.540738,
+    "maxLat": 39.466012,
+    "minLng": -83.675395,
+    "maxLng": -75.242469
+  },
+  {
+    "code": "VI",
+    "name": "United States Virgin Islands",
+    "nameKey": "subregion.us.vi",
+    "center": [
+      18.045246499999998,
+      -64.825478
+    ],
+    "minLat": 17.674678,
+    "maxLat": 18.415815,
+    "minLng": -65.085362,
+    "maxLng": -64.565594
+  },
+  {
+    "code": "VT",
+    "name": "Vermont",
+    "nameKey": "subregion.us.vt",
+    "center": [
+      43.871756,
+      -72.4511475
+    ],
+    "minLat": 42.726853,
+    "maxLat": 45.016659,
+    "minLng": -73.43774,
+    "maxLng": -71.464555
+  },
+  {
+    "code": "WA",
+    "name": "Washington",
+    "nameKey": "subregion.us.wa",
+    "center": [
+      47.273017499999995,
+      -120.8395285
+    ],
+    "minLat": 45.543541,
+    "maxLat": 49.002494,
+    "minLng": -124.763068,
+    "maxLng": -116.915989
+  },
+  {
+    "code": "WI",
+    "name": "Wisconsin",
+    "nameKey": "subregion.us.wi",
+    "center": [
+      44.786302,
+      -89.8467645
+    ],
+    "minLat": 42.491983,
+    "maxLat": 47.080621,
+    "minLng": -92.888114,
+    "maxLng": -86.805415
+  },
+  {
+    "code": "WV",
+    "name": "West Virginia",
+    "nameKey": "subregion.us.wv",
+    "center": [
+      38.920142,
+      -80.182129
+    ],
+    "minLat": 37.201483,
+    "maxLat": 40.638801,
+    "minLng": -82.644739,
+    "maxLng": -77.719519
+  },
+  {
+    "code": "WY",
+    "name": "Wyoming",
+    "nameKey": "subregion.us.wy",
+    "center": [
+      43.0002805,
+      -107.553358
+    ],
+    "minLat": 40.994746,
+    "maxLat": 45.005815,
+    "minLng": -111.054556,
+    "maxLng": -104.05216
+  }
+]
