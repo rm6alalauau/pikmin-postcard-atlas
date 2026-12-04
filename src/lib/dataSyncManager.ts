@@ -9,11 +9,14 @@ import {
   type LocalPostcard,
   type SyncMeta,
 } from '@/lib/localDB';
-import type { PostcardLookupConfig } from '@/lib/postcardLookup';
+import {
+  DEFAULT_POSTCARD_DATA_MANIFEST_URL,
+  type PostcardLookupConfig,
+} from '@/lib/postcardLookup';
 import { inspectGzipStream } from '@/lib/gzipStream';
 
 export const LOCAL_DATA_CHANGED_EVENT = 'pikmin-local-data-changed';
-const DEFAULT_MANIFEST_URL = '/postcard-data/manifest.json';
+const DEFAULT_MANIFEST_URL = DEFAULT_POSTCARD_DATA_MANIFEST_URL;
 const BATCH_SIZE = 5_000;
 
 export interface ManifestCountry {

@@ -18,7 +18,6 @@ import {
   Stack,
 } from '@mui/material';
 import Masonry from 'react-masonry-css';
-import WhatshotIcon from '@mui/icons-material/Whatshot';
 import ShuffleIcon from '@mui/icons-material/Shuffle';
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
 import PhotoLibraryOutlinedIcon from '@mui/icons-material/PhotoLibraryOutlined';
@@ -26,7 +25,6 @@ import SearchIcon from '@mui/icons-material/Search';
 import CloseIcon from '@mui/icons-material/Close';
 import PublicIcon from '@mui/icons-material/Public';
 import StorageOutlinedIcon from '@mui/icons-material/StorageOutlined';
-import { fetchTrendingPostcards } from '@/lib/supabase/api';
 import { fetchRandomPostcards, fetchAllTags, fetchPostcardByGuid, searchPostcards } from '@/lib/localPostcardAPI';
 import {
   fetchManifest,
@@ -42,7 +40,6 @@ import { useLocale } from '@/components/providers/LocaleProvider';
 import PostcardDetailModal from '@/components/shared/PostcardDetailModal';
 import type { Postcard } from '@/types';
 import { useSearchParams } from 'next/navigation';
-import { useAuth } from '@/components/providers/AuthProvider';
 import DataDownloadModal from '@/components/shared/DataDownloadModal';
 import type { TranslationKeys } from '@/lib/i18n';
 import { decodePostcardSnapshot } from '@/lib/sharedPostcard';
@@ -84,7 +81,6 @@ export default function ExplorePage() {
 function ExplorePageContent() {
   const { t } = useLocale();
   const { region, setRegion, allRegions } = useRegion();
-  const { user } = useAuth();
 
   const [allPostcards, setAllPostcards] = useState<Postcard[]>([]);
   const [allTags, setAllTags] = useState<string[]>([]);
@@ -94,7 +90,6 @@ function ExplorePageContent() {
   const [modalOpen, setModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [shuffleSeed, setShuffleSeed] = useState(0);
-  const [trendingMode, setTrendingMode] = useState(false);
   const [paramsReady, setParamsReady] = useState(false);
   const [dataModalOpen, setDataModalOpen] = useState(false);
   const [localDataRevision, setLocalDataRevision] = useState(0);
@@ -189,7 +184,6 @@ function ExplorePageContent() {
     const tagParam = searchParams.get('tag');
     if (tagParam) {
       setSelectedTag(tagParam);
-      setTrendingMode(false);
     }
     setParamsReady(true);
     return () => {
@@ -228,13 +222,10 @@ function ExplorePageContent() {
           }
           postcards = await searchPostcards({
             keyword: submittedSearch,
-            limit: user ? 5000 : 200,
+            limit: 5000,
             exactMatch,
             minLat, maxLat, minLng, maxLng, countryCode
           });
-        } else if (trendingMode) {
-          // 熱門模式：全球統一排行榜，不受地區篩選影響
-          postcards = await fetchTrendingPostcards({ limit: DISPLAY_LIMIT });
         } else {
           postcards = await fetchRandomPostcards({
             limit: DISPLAY_LIMIT,
@@ -256,7 +247,7 @@ function ExplorePageContent() {
     return () => {
       active = false;
     };
-  }, [selectedTag, selectedSubRegion, shuffleSeed, trendingMode, paramsReady, submittedSearch, exactMatch, region, localDataRevision, user]);
+  }, [selectedTag, selectedSubRegion, shuffleSeed, paramsReady, submittedSearch, exactMatch, region, localDataRevision]);
 
   const postcardSubRegionMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -283,7 +274,6 @@ function ExplorePageContent() {
     if (trimmed) {
       setSelectedTag(null);
       setSelectedSubRegion(null);
-      setTrendingMode(false);
     }
     setSearchError('');
     setSubmittedSearch(trimmed);
@@ -509,28 +499,13 @@ function ExplorePageContent() {
         }}
       >
         <Chip
-          icon={<WhatshotIcon />}
-          label={t('explore.trending')}
-          onClick={() => {
-            setTrendingMode(true);
-            setSelectedTag(null);
-            setSelectedSubRegion(null);
-            setSearchInput('');
-            setSubmittedSearch('');
-          }}
-          color={trendingMode ? 'error' : 'default'}
-          variant={trendingMode ? 'filled' : 'outlined'}
-          sx={{ flexShrink: 0 }}
-        />
-        <Chip
           label={t('explore.all')}
           onClick={() => {
-            setTrendingMode(false);
             setSelectedTag(null);
             setSelectedSubRegion(null);
           }}
-          color={!trendingMode && selectedTag === null && selectedSubRegion === null ? 'primary' : 'default'}
-          variant={!trendingMode && selectedTag === null && selectedSubRegion === null ? 'filled' : 'outlined'}
+          color={selectedTag === null && selectedSubRegion === null ? 'primary' : 'default'}
+          variant={selectedTag === null && selectedSubRegion === null ? 'filled' : 'outlined'}
           sx={{ flexShrink: 0 }}
         />
         {allTags.map((tag: string) => (
@@ -538,11 +513,10 @@ function ExplorePageContent() {
             key={tag}
             label={`#${tag}`}
             onClick={() => {
-              setTrendingMode(false);
               setSelectedTag(selectedTag === tag ? null : tag);
             }}
-            color={!trendingMode && selectedTag === tag ? 'primary' : 'default'}
-            variant={!trendingMode && selectedTag === tag ? 'filled' : 'outlined'}
+            color={selectedTag === tag ? 'primary' : 'default'}
+            variant={selectedTag === tag ? 'filled' : 'outlined'}
             sx={{ flexShrink: 0 }}
           />
         ))}
@@ -589,7 +563,6 @@ function ExplorePageContent() {
                 disabled={disabled}
                 onClick={() => {
                   setSelectedSubRegion(selectedSubRegion === name ? null : name);
-                  setTrendingMode(false);
                 }}
                 color={selectedSubRegion === name ? 'secondary' : 'default'}
                 variant={selectedSubRegion === name ? 'filled' : 'outlined'}
@@ -604,10 +577,10 @@ function ExplorePageContent() {
       {!loading && (
         <Typography variant="caption" color="text.secondary" sx={{ mb: 2, display: 'block' }}>
           {submittedSearch
-            ? `🔍 "${submittedSearch}" — ${allPostcards.length}${allPostcards.length >= 200 ? '+' : ''} ${t('explore.postcards')}`
-            : trendingMode ? t('explore.showing_trending') : t('explore.showing')
+            ? `🔍 "${submittedSearch}" — ${allPostcards.length}${allPostcards.length >= 5000 ? '+' : ''} ${t('explore.postcards')}`
+            : t('explore.showing')
           }
-          {!submittedSearch && ` ${allPostcards.length} ${trendingMode ? t('explore.trending_postcards') : t('explore.postcards')}`}
+          {!submittedSearch && ` ${allPostcards.length} ${t('explore.postcards')}`}
           {selectedSubRegion && ` · ${translateSR(selectedSubRegion)}`}
           {selectedTag && ` · #${selectedTag}`}
         </Typography>
@@ -704,12 +677,12 @@ function ExplorePageContent() {
       {!loading && allPostcards.length === 0 && (
         <Box sx={{ textAlign: 'center', py: 8 }}>
           <Typography variant="h6" sx={{ mb: 1 }}>
-            {downloadedCountryCodes && !downloadedCountryCodes.has(region) && !trendingMode
+            {downloadedCountryCodes && !downloadedCountryCodes.has(region)
               ? t('explore.no_local_data_title')
               : t('explore.no_results_title')}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {downloadedCountryCodes && !downloadedCountryCodes.has(region) && !trendingMode
+            {downloadedCountryCodes && !downloadedCountryCodes.has(region)
               ? t('explore.no_local_data_subtitle')
               : t('explore.no_results_subtitle')}
           </Typography>

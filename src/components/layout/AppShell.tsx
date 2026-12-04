@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Box } from '@mui/material';
 import BottomNav from './BottomNav';
 import SideNav from './SideNav';
+import SunsetNoticeBar from './SunsetNoticeBar';
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const [sideNavExpanded, setSideNavExpanded] = useState(false);
@@ -25,6 +26,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           transition: 'margin-left 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
         }}
       >
+        <SunsetNoticeBar />
         {children}
       </Box>
 

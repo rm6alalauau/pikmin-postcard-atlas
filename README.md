@@ -1,10 +1,16 @@
 # 🌿 Pikmin Postcard Atlas
 
-> **探索全球的 Pikmin Bloom 明信片地標，點亮你的收藏圖鑑，與玩家社群一起發現新景點！**
+> **探索全球的 Pikmin Bloom 明信片地標，點亮你的收藏圖鑑。**
 
-**Production URL**: [https://pikmin-atlas.com](https://pikmin-atlas.com)
+> **⚠️ 專案停更與靜態典藏公告**
+>
+> 本專案已正式停止營運與維護，並轉為**純靜態離線典藏版**（不再串接 Supabase 與 Cloudflare Pages Functions）：
+> - **網域停用時間**：`pikmin-atlas.com` 預計僅維持至 **2027 年 3 月 30 日（Mar 30, 2027）**。
+> - **離線資料保留**：完整明信片目錄資料包目前存放於 R2，下載至瀏覽器 IndexedDB 後即可離線使用雷達、探索畫廊與搜尋功能。
+> - **GitHub Pages 部署**：本倉庫已附帶 [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml)，於 GitHub Repository Settings → Pages 選擇 **GitHub Actions** 即可直接以靜態網站公開託管。若之後將 R2 切換至 `*.r2.dev` 公開網址，只需在 Repository Variables 設定 `POSTCARD_DATA_MANIFEST_URL` 並重新觸發部署即可。
+> - 原本的線上社群互動功能（Google 登入、持有者清單、願望清單、熱門排行、貢獻與意見回報）已停用；下方舊版 Supabase / API 章節僅作歷史架構參考。
 
-> 資料架構更新：完整明信片目錄目前由 R2 資料包下載到瀏覽器 IndexedDB；Supabase 僅保存社群互動快照、人工明信片與社群標籤。匯出與 migration 的現行說明請以 [`docs/LOCAL_POSTCARD_DATA.md`](docs/LOCAL_POSTCARD_DATA.md) 及 `supabase/migrations/023_denormalize_postcard_activity.sql` 為準。下方舊版 API／Schema 章節仍待全面重寫，不應再視為目前架構。
+**Production URL (until Mar 30, 2027)**: [https://pikmin-atlas.com](https://pikmin-atlas.com)
 
 ---
 
@@ -803,9 +809,3 @@ npm run dev
 # 將 portals.csv 匯入 Supabase
 node import_csv.mjs
 ```
-
----
-
-## License
-
-此為私人專案，非開源授權。

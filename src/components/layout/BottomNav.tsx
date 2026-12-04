@@ -13,8 +13,6 @@ import BackpackOutlinedIcon from '@mui/icons-material/BackpackOutlined';
 import { useLocale } from '@/components/providers/LocaleProvider';
 import type { TranslationKeys } from '@/lib/i18n';
 
-import EmojiEventsOutlinedIcon from '@mui/icons-material/EmojiEventsOutlined';
-
 const NAV_ITEMS: { labelKey: TranslationKeys; icon: React.ReactElement; basePath: string }[] = [
   { labelKey: 'nav.radar', icon: <ExploreOutlinedIcon />, basePath: '/radar' },
   { labelKey: 'nav.explore', icon: <PhotoLibraryOutlinedIcon />, basePath: '/explore' },

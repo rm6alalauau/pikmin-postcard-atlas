@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Outfit, Noto_Sans_TC } from "next/font/google";
 import "./globals.css";
 import ThemeProvider from "@/components/providers/ThemeProvider";
+import { withBasePath } from "@/lib/siteConfig";
 import Script from "next/script";
 
 const outfit = Outfit({
@@ -24,13 +25,13 @@ export const metadata: Metadata = {
   keywords: ['Pikmin Bloom', 'postcard', 'atlas', '明信片', '圖鑑', 'ポストカード'],
   icons: {
     icon: [
-      { url: '/favicon-96x96.png', sizes: '96x96', type: 'image/png' },
-      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: withBasePath('/favicon-96x96.png'), sizes: '96x96', type: 'image/png' },
+      { url: withBasePath('/favicon.svg'), type: 'image/svg+xml' },
     ],
-    shortcut: '/favicon.ico',
-    apple: '/apple-touch-icon.png',
+    shortcut: withBasePath('/favicon.ico'),
+    apple: withBasePath('/apple-touch-icon.png'),
   },
-  manifest: '/site.webmanifest',
+  manifest: withBasePath('/site.webmanifest'),
   appleWebApp: {
     title: 'Atlas',
   },

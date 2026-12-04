@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Box,
@@ -17,24 +17,22 @@ import {
 import ExploreOutlinedIcon from '@mui/icons-material/ExploreOutlined';
 import PhotoLibraryOutlinedIcon from '@mui/icons-material/PhotoLibraryOutlined';
 import BackpackOutlinedIcon from '@mui/icons-material/BackpackOutlined';
-import EmojiEventsOutlinedIcon from '@mui/icons-material/EmojiEventsOutlined';
 import MenuIcon from '@mui/icons-material/Menu';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import AutoStoriesOutlinedIcon from '@mui/icons-material/AutoStoriesOutlined';
 import DarkModeOutlinedIcon from '@mui/icons-material/DarkModeOutlined';
 import LightModeOutlinedIcon from '@mui/icons-material/LightModeOutlined';
 import SettingsBrightnessIcon from '@mui/icons-material/SettingsBrightness';
-import LiveHelpOutlinedIcon from '@mui/icons-material/LiveHelpOutlined';
+import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
 import { useThemeMode } from '@/components/providers/ThemeProvider';
 import { useLocale } from '@/components/providers/LocaleProvider';
+import { openSunsetLetter } from '@/lib/siteConfig';
 import type { ThemeMode } from '@/types';
 import type { TranslationKeys } from '@/lib/i18n';
-import FeedbackModal from '@/components/shared/FeedbackModal';
 
 const NAV_ITEMS: { labelKey: TranslationKeys; icon: React.ReactElement; basePath: string }[] = [
   { labelKey: 'nav.radar_full', icon: <ExploreOutlinedIcon />, basePath: '/radar' },
   { labelKey: 'nav.explore_full', icon: <PhotoLibraryOutlinedIcon />, basePath: '/explore' },
-  { labelKey: 'nav.leaderboard_full', icon: <EmojiEventsOutlinedIcon />, basePath: '/leaderboard' },
   { labelKey: 'nav.profile_full', icon: <BackpackOutlinedIcon />, basePath: '/profile' },
 ];
 
@@ -57,7 +55,6 @@ export default function SideNav({ expanded, onToggle }: SideNavProps) {
   const router = useRouter();
   const { mode, setMode } = useThemeMode();
   const { locale, t } = useLocale();
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   const width = expanded ? DRAWER_WIDTH : RAIL_WIDTH;
 
@@ -112,7 +109,7 @@ export default function SideNav({ expanded, onToggle }: SideNavProps) {
       <Divider />
 
       {/* Nav Items */}
-      <List sx={{ flex: 1, py: 2 }}>
+      <List sx={{ flex: 1, py: 2, display: 'flex', flexDirection: 'column' }}>
         {NAV_ITEMS.map((item) => {
           const fullPath = `/${locale}${item.basePath}`;
           const isActive =
@@ -160,11 +157,11 @@ export default function SideNav({ expanded, onToggle }: SideNavProps) {
           );
         })}
 
-        {/* 意見回饋按鈕 */}
+        {/* Sunset Notice Button */}
         <ListItem disablePadding sx={{ mt: 'auto', mb: 0.5 }}>
-          <Tooltip title={expanded ? '' : t('profile.feedback_button')} placement="right" arrow>
+          <Tooltip title={expanded ? '' : t('sunset.nav_button')} placement="right" arrow>
             <ListItemButton
-              onClick={() => setFeedbackOpen(true)}
+              onClick={openSunsetLetter}
               sx={{
                 mx: 1,
                 borderRadius: 3,
@@ -174,9 +171,9 @@ export default function SideNav({ expanded, onToggle }: SideNavProps) {
                 color: 'text.secondary',
                 '&:hover': {
                   bgcolor: 'action.hover',
-                  color: 'primary.main',
+                  color: 'secondary.main',
                   '& .MuiListItemIcon-root': {
-                    color: 'primary.main',
+                    color: 'secondary.main',
                   },
                 },
                 transition: 'all 0.2s ease',
@@ -190,9 +187,9 @@ export default function SideNav({ expanded, onToggle }: SideNavProps) {
                   color: 'inherit',
                 }}
               >
-                <LiveHelpOutlinedIcon />
+                <CampaignOutlinedIcon />
               </ListItemIcon>
-              {expanded && <ListItemText primary={t('profile.feedback_button')} />}
+              {expanded && <ListItemText primary={t('sunset.nav_button')} />}
             </ListItemButton>
           </Tooltip>
         </ListItem>
@@ -205,10 +202,10 @@ export default function SideNav({ expanded, onToggle }: SideNavProps) {
         {expanded ? (
           <Box>
             <Typography variant="caption" color="text.secondary" sx={{ px: 1, mb: 0.5 }}>
-              主題模式
+              {t('profile.theme_title')}
             </Typography>
             <Box sx={{ display: 'flex', gap: 0.5 }}>
-                {THEME_OPTIONS.map((opt) => (
+              {THEME_OPTIONS.map((opt) => (
                 <Tooltip key={opt.mode} title={t(opt.labelKey)}>
                   <IconButton
                     size="small"
@@ -227,17 +224,17 @@ export default function SideNav({ expanded, onToggle }: SideNavProps) {
                 </Tooltip>
               ))}
             </Box>
-            
-            {/* 免責聲明 */}
-            <Typography 
-              variant="caption" 
-              sx={{ 
-                display: 'block', 
-                mt: 1.5, 
-                px: 1, 
+
+            {/* Disclaimer */}
+            <Typography
+              variant="caption"
+              sx={{
+                display: 'block',
+                mt: 1.5,
+                px: 1,
                 fontSize: '0.65rem',
                 color: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.45)' : 'text.disabled',
-                lineHeight: 1.3
+                lineHeight: 1.3,
               }}
             >
               {t('profile.disclaimer')}
@@ -265,8 +262,6 @@ export default function SideNav({ expanded, onToggle }: SideNavProps) {
           </Tooltip>
         )}
       </Box>
-
-      <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     </Box>
   );
 }
